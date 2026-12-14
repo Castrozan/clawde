@@ -115,8 +115,9 @@ def _patch_service_for_triggered_steward(monkeypatch, agent_names_with_live_wrap
     monkeypatch.setattr(
         service_module.agent_wrapper_reconcile,
         "agent_names_with_running_wrapper_after_reconcile",
-        lambda session_name, should_run: set(agent_names_with_live_wrapper)
-        & should_run,
+        lambda session_name, should_run: (
+            set(agent_names_with_live_wrapper) & should_run
+        ),
     )
 
 
