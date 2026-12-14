@@ -121,7 +121,8 @@ def _patch_service_for_triggered_steward(monkeypatch, agent_names_with_live_wrap
 
 
 class _RecordingBackend:
-    def __init__(self):
+    def __init__(self, wrapper_launch_succeeds=False):
+        self.wrapper_launch_succeeds = wrapper_launch_succeeds
         self.ensured_windows = []
         self.removed_windows = []
 
@@ -130,7 +131,7 @@ class _RecordingBackend:
 
     def ensure_agent_window(self, session_name, agent_name, wrapper_command):
         self.ensured_windows.append(agent_name)
-        return False
+        return self.wrapper_launch_succeeds
 
     def remove_agent_window(self, session_name, agent_name):
         self.removed_windows.append(agent_name)
@@ -186,3 +187,29 @@ def test_an_in_flight_cycle_is_kept_and_consumes_its_pending_launch(monkeypatch)
 
     assert backend.removed_windows == []
     assert scheduler.consumed == ["steward"]
+
+
+def _reconcile_triggered_steward_repeatedly(monkeypatch, backend, reconcile_passes):
+    _patch_service_for_triggered_steward(monkeypatch, set())
+    monkeypatch.setattr(service_module.time, "sleep", lambda seconds: None)
+    scheduler = _scheduler_with_configuration(monkeypatch, None, 900)
+    for _reconcile_pass in range(reconcile_passes):
+        service_module.ensure_agent_windows_for_session(
+            backend, _triggered_session_specification(), scheduler
+        )
+
+
+def test_a_turn_that_dies_between_polls_is_launched_once_per_gate_edge(monkeypatch):
+    backend = _RecordingBackend(wrapper_launch_succeeds=True)
+
+    _reconcile_triggered_steward_repeatedly(monkeypatch, backend, reconcile_passes=5)
+
+    assert backend.ensured_windows == ["steward"]
+
+
+def test_a_wrapper_that_could_not_be_launched_keeps_its_pending_launch(monkeypatch):
+    backend = _RecordingBackend(wrapper_launch_succeeds=False)
+
+    _reconcile_triggered_steward_repeatedly(monkeypatch, backend, reconcile_passes=3)
+
+    assert backend.ensured_windows == ["steward", "steward", "steward"]
