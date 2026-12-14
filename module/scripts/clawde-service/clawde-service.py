@@ -71,12 +71,13 @@ def ensure_agent_windows_for_session(
         if agent_name in agent_names_with_a_running_wrapper:
             launch_gate_scheduler.consume_pending_launch(agent_name)
             continue
-        agent_window_was_created = backend.ensure_agent_window(
+        agent_wrapper_was_launched = backend.ensure_agent_window(
             session_name,
             agent_name,
             agent_specification["wrapper_command"],
         )
-        if agent_window_was_created:
+        if agent_wrapper_was_launched:
+            launch_gate_scheduler.consume_pending_launch(agent_name)
             time.sleep(AGENT_STARTUP_STAGGER_SECONDS)
 
     if bootstrap_scaffolding_created:
