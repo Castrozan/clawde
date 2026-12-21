@@ -47,6 +47,29 @@ def substitute_uid_token_into_service_restart_command(
 def start_supervised_agents_session(
     tmux_bin_path: str, default_session_name: str, service_restart_command: str
 ) -> int:
+    if os.environ.get("CLAWDE_MULTIPLEXER") == "rex":
+        from rex_terminal import rex_document
+
+        listing = rex_document("session", "ls")
+        if listing is None:
+            print("Cannot reach the Rex server.", file=sys.stderr)
+            return 1
+        label = f"clawde-{default_session_name}"
+        if any(
+            session.get("label") == label for session in listing.get("sessions", [])
+        ):
+            print(f"Rex session {label} already running.", file=sys.stderr)
+            return 0
+    else:
+        return start_tmux_session(
+            tmux_bin_path, default_session_name, service_restart_command
+        )
+    return restart_supervisor(service_restart_command)
+
+
+def start_tmux_session(
+    tmux_bin_path: str, default_session_name: str, service_restart_command: str
+) -> int:
     session_probe = subprocess.run(
         [tmux_bin_path, "has-session", "-t", default_session_name],
         stdout=subprocess.DEVNULL,
@@ -59,6 +82,10 @@ def start_supervised_agents_session(
             file=sys.stderr,
         )
         return 0
+    return restart_supervisor(service_restart_command)
+
+
+def restart_supervisor(service_restart_command: str) -> int:
     restart_result = subprocess.run(
         shlex.split(
             substitute_uid_token_into_service_restart_command(service_restart_command)
@@ -80,7 +107,7 @@ def dispatch_to_subcommand_script(
 def main(arguments: list[str]) -> int:
     if not arguments:
         return start_supervised_agents_session(
-            os.environ["TMUX_BIN"],
+            os.environ.get("TMUX_BIN", "tmux"),
             os.environ["DEFAULT_TMUX_SESSION_NAME"],
             os.environ["CLAWDE_SERVICE_RESTART_COMMAND"],
         )

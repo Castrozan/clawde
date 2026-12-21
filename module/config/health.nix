@@ -41,6 +41,7 @@ let
       name = "clawde agent pane responsiveness: ${agentName}";
       applicableWhen = agentExpectedRunningCommand agentName;
       command = lib.concatStringsSep " " [
+        "CLAWDE_MULTIPLEXER=${lib.escapeShellArg config.clawde.multiplexer}"
         "PYTHONPATH=${lib.escapeShellArg "${agentWrapperDirectory}:${sharedHarnessDirectory}"}"
         "${pkgs.python312}/bin/python3"
         "${agentPaneResponsivenessCheckerScript}"

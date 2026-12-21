@@ -2,8 +2,11 @@ import json
 import os
 import subprocess
 
+from rex_terminal import capture_block, owned_block, send_block_key
+
 MULTIPLEXER_ENVIRONMENT_VARIABLE = "CLAWDE_MULTIPLEXER"
 HERDR_MULTIPLEXER_VALUE = "herdr"
+REX_MULTIPLEXER_VALUE = "rex"
 HERDR_PANE_ID_ENVIRONMENT_VARIABLE = "HERDR_PANE_ID"
 HERDR_CAPTURE_SOURCE = "visible"
 PANE_CAPTURE_LINE_COUNT = 80
@@ -94,7 +97,17 @@ def capture_herdr_pane_content(tmux_target: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def resolve_rex_block(tmux_target: str) -> str | None:
+    session_name, separator, agent_name = tmux_target.partition(":")
+    if not separator or not session_name or not agent_name:
+        return None
+    return owned_block(session_name, agent_name)
+
+
 def capture_pane_content(tmux_target: str) -> str | None:
+    if os.environ.get(MULTIPLEXER_ENVIRONMENT_VARIABLE) == REX_MULTIPLEXER_VALUE:
+        block_id = resolve_rex_block(tmux_target)
+        return capture_block(block_id, PANE_CAPTURE_LINE_COUNT) if block_id else None
     if os.environ.get(MULTIPLEXER_ENVIRONMENT_VARIABLE) == HERDR_MULTIPLEXER_VALUE:
         return capture_herdr_pane_content(tmux_target)
     return capture_tmux_pane_content(tmux_target)
@@ -120,6 +133,9 @@ def send_key_to_herdr_pane(tmux_target: str, key: str) -> bool:
 
 
 def send_key_to_pane(tmux_target: str, key: str) -> bool:
+    if os.environ.get(MULTIPLEXER_ENVIRONMENT_VARIABLE) == REX_MULTIPLEXER_VALUE:
+        block_id = resolve_rex_block(tmux_target)
+        return send_block_key(block_id, key) if block_id else False
     if os.environ.get(MULTIPLEXER_ENVIRONMENT_VARIABLE) == HERDR_MULTIPLEXER_VALUE:
         return send_key_to_herdr_pane(tmux_target, key)
     return send_key_to_tmux_pane(tmux_target, key)

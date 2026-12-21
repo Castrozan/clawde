@@ -162,7 +162,7 @@ def agent_names_with_running_wrapper_after_reconcile(
     surviving_process_id_by_agent_name = surviving_wrapper_process_id_by_agent_name(
         declared_agent_names, process_ids_by_agent_name
     )
-    if os.environ.get("CLAWDE_MULTIPLEXER", "tmux") != "herdr":
+    if os.environ.get("CLAWDE_MULTIPLEXER", "tmux") == "tmux":
         rename_windows_to_match_running_wrapper_identity(
             session_name,
             {

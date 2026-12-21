@@ -22,10 +22,11 @@
     multiplexer = lib.mkOption {
       type = lib.types.enum [
         "tmux"
+        "rex"
         "herdr"
       ];
       default = "tmux";
-      description = "Terminal multiplexer backend that hosts agent sessions and panes. 'tmux' is the battle-tested default whose server survives rebuilds and reboots. 'herdr' drives agents through herdr's socket API (pane read/send-keys/run, session/tab, native agent-state waits) and is opt-in until its restart-survival is proven on the fleet. The supervisor, agent wrapper, heartbeat driver, and a2a peer backend all dispatch on this value.";
+      description = "Terminal provider for the supervisor, wrapper and heartbeat. Rex and Herdr require a separately managed server.";
     };
   };
 }

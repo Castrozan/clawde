@@ -258,3 +258,20 @@ def test_no_argument_startup_substitutes_the_uid_into_the_launchd_restart_comman
             f"gui/{os.getuid()}/org.nix-community.home.clawde",
         ],
     ]
+
+
+def test_rex_session_probe_works_without_a_tmux_binary(
+    monkeypatch, external_commands_are_forbidden
+):
+    import rex_terminal
+
+    monkeypatch.setenv("CLAWDE_MULTIPLEXER", "rex")
+    monkeypatch.delenv("TMUX_BIN")
+    monkeypatch.setattr(rex_terminal, "rex_document", lambda *args: None)
+    assert clawde_cli.main([]) == 1
+    monkeypatch.setattr(
+        rex_terminal,
+        "rex_document",
+        lambda *args: {"sessions": [{"label": "clawde-clawde"}]},
+    )
+    assert clawde_cli.main([]) == 0

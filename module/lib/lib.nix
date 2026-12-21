@@ -18,6 +18,7 @@ let
   hasAgents = cfg.agents != { };
 
   clawdeRuntimePaths = import ./runtime-paths.nix {
+    inherit (cfg) multiplexer;
     inherit
       pkgs
       lib
@@ -59,6 +60,8 @@ let
   harnessRuntimeProfileHelpers = import ./harness-runtime-profile.nix { inherit lib; };
 
   agentWindowSpecHelpers = import ./agent-window-spec.nix {
+    inherit (cfg) multiplexer;
+    inherit clawdeRuntimePaths;
     inherit
       pkgs
       lib

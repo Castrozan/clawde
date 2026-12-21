@@ -12,6 +12,10 @@ def select_heartbeat_backend() -> HeartbeatMultiplexerBackend:
         from herdr import HerdrHeartbeatBackend
 
         return HerdrHeartbeatBackend()
+    if multiplexer == "rex":
+        from rex import RexHeartbeatBackend
+
+        return RexHeartbeatBackend()
     from tmux import TmuxHeartbeatBackend
 
     return TmuxHeartbeatBackend()

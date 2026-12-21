@@ -25,7 +25,8 @@ let
 
   clawdeSessionStarter = pkgs.writeShellScriptBin "clawde" ''
     export PYTHONPATH=${clawdePythonModuleSearchPath}
-    export TMUX_BIN=${pkgs.tmux}/bin/tmux
+    export CLAWDE_MULTIPLEXER=${lib.escapeShellArg config.clawde.multiplexer}
+    ${lib.optionalString (config.clawde.multiplexer != "rex") "export TMUX_BIN=${pkgs.tmux}/bin/tmux"}
     export DEFAULT_TMUX_SESSION_NAME=${lib.escapeShellArg defaultTmuxSessionName}
     export CLAWDE_AGENT_WRAPPER_DIR=${../scripts/agent-wrapper}
     export CLAWDE_SERVICE_RESTART_COMMAND=${lib.escapeShellArg clawdeServiceRestartCommand}
@@ -42,6 +43,7 @@ let
   '';
 
   clawdeGracefulRedeploy = pkgs.writeShellScriptBin "clawde-redeploy" ''
+    export CLAWDE_MULTIPLEXER=${lib.escapeShellArg config.clawde.multiplexer}
     export CLAWDE_RESUME_NUDGE_SCRIPT=${clawdeResumeNudgeScript}
     export CLAWDE_HEARTBEAT_SCRIPTS_DIR=${../scripts/heartbeat}
     export PYTHONPATH=${clawdePythonModuleSearchPath}

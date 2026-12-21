@@ -3,10 +3,11 @@
   lib,
   username,
   homeDir,
+  multiplexer,
 }:
 lib.concatStringsSep ":" (
-  [
-    "${pkgs.tmux}/bin"
+  lib.optional (multiplexer != "rex") "${pkgs.tmux}/bin"
+  ++ [
     "${pkgs.python312}/bin"
     "${pkgs.git}/bin"
     "/run/current-system/sw/bin"

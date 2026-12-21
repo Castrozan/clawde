@@ -66,6 +66,16 @@ let
 in
 {
   options.clawde.a2a = {
+    discoveryProviders = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.enum [
+          "herdr"
+          "rex"
+        ]
+      );
+      default = [ "herdr" ];
+      description = "Terminal providers supported by the installed A2A discovery adapter.";
+    };
     listenHost = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1";
@@ -87,8 +97,8 @@ in
   config = lib.mkIf hasAgents {
     assertions = [
       {
-        assertion = cfg.multiplexer == "herdr";
-        message = "The A2A daemon discovers agents by asking herdr which panes are running one, so it needs clawde.multiplexer = \"herdr\". On tmux there is no per-pane agent or turn state to discover and the daemon would serve an empty fleet.";
+        assertion = builtins.elem cfg.multiplexer cfg.a2a.discoveryProviders;
+        message = "The A2A discovery adapter must support the configured clawde.multiplexer.";
       }
       {
         assertion = cfg.a2a.listenPort > 0 && cfg.a2a.listenPort < 65536;

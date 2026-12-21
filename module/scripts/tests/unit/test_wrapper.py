@@ -178,3 +178,27 @@ def a_pinned_conversation_is_assumed_to_exist(monkeypatch):
         "session_conversation_exists",
         lambda _profile, _identifier, _workspace_directory=None: True,
     )
+
+
+def test_rex_wrapper_registers_its_block_before_starting_the_driver(
+    tmp_path, monkeypatch
+):
+    from rex_terminal import owned_block
+
+    config = tmp_path / "launch.json"
+    config.write_text(json.dumps({"tmux_session": "fleet"}))
+    monkeypatch.setenv("CLAWDE_MULTIPLEXER", "rex")
+    monkeypatch.setenv("REX_BLOCK", "block:new")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["wrapper.py", "--agent-name", "agent", "--config-file", str(config)],
+    )
+    monkeypatch.setattr(wrapper, "install_exit_signal_handlers", lambda: None)
+    monkeypatch.setattr(wrapper, "install_redeploy_signal_handler", lambda: None)
+
+    def launch(agent, path):
+        assert owned_block("fleet", agent) == "block:new"
+
+    monkeypatch.setattr(wrapper, "supervise_agent_forever", launch)
+    wrapper.main()

@@ -44,6 +44,10 @@ def select_supervisor_backend() -> SupervisorMultiplexerBackend:
         from supervisor_backend_herdr import HerdrSupervisorBackend
 
         return HerdrSupervisorBackend()
+    if multiplexer == "rex":
+        from supervisor_backend_rex import RexSupervisorBackend
+
+        return RexSupervisorBackend()
     from supervisor_backend_tmux import TmuxSupervisorBackend
 
     return TmuxSupervisorBackend()

@@ -1,6 +1,8 @@
 {
   pkgs,
   lib,
+  multiplexer,
+  clawdeRuntimePaths,
   effectiveAgentByName,
   effectiveAgentForHarnessName,
   eligibleHarnessNamesFor,
@@ -91,6 +93,10 @@ let
       ];
     in
     pkgs.writeShellScript "clawde-agent-${name}" ''
+      export CLAWDE_MULTIPLEXER=${lib.escapeShellArg multiplexer}
+      ${lib.optionalString (
+        multiplexer == "rex"
+      ) "export PATH=${lib.escapeShellArg clawdeRuntimePaths}:\"$PATH\""}
       mkdir -p ${lib.escapeShellArg workspaceDirectory}
       cd ${lib.escapeShellArg workspaceDirectory}
       ${execPythonWrapperInvocation}

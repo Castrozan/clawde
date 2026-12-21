@@ -32,7 +32,7 @@ def parse_arguments() -> argparse.Namespace:
         "frozen and not at the idle prompt across two captures, or showing a "
         "usage-limit modal. Captures twice so a working agent that merely mentions "
         "an error is not flagged. Captures via the active multiplexer backend "
-        "(tmux or herdr) selected by CLAWDE_MULTIPLEXER.",
+        "(tmux, Rex or Herdr) selected by CLAWDE_MULTIPLEXER.",
     )
     parser.add_argument(
         "--tmux-target",

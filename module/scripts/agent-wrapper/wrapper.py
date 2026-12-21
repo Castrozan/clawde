@@ -1,6 +1,7 @@
 import argparse
 import datetime
 import json
+import os
 import time
 
 from active_hours_override import (
@@ -178,6 +179,13 @@ def main() -> None:
     install_exit_signal_handlers()
     install_redeploy_signal_handler()
     arguments = parse_arguments()
+    if os.environ.get("CLAWDE_MULTIPLEXER") == "rex":
+        from rex_terminal import record_block
+
+        config = load_agent_launch_config(arguments.config_file)
+        record_block(
+            config["tmux_session"], arguments.agent_name, os.environ["REX_BLOCK"]
+        )
     supervise_agent_forever(arguments.agent_name, arguments.config_file)
 
 
