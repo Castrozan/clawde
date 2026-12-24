@@ -33,7 +33,11 @@ def find_session_id(session_name: str) -> tuple[bool, str | None]:
 
 def session_block_ids(session_id: str) -> set[str] | None:
     document = rex_document("session", "inspect", session_id)
-    if document is None or not isinstance(document.get("windows"), list):
+    if document is None:
+        return None
+    if "windows" not in document and document.get("session_id") == session_id:
+        return set()
+    if not isinstance(document.get("windows"), list):
         return None
     block_ids = set()
     for window in document["windows"]:
@@ -49,6 +53,16 @@ def session_block_ids(session_id: str) -> set[str] | None:
                     return None
                 block_ids.add(block["block_id"])
     return block_ids
+
+
+def close_agent_block(session_id: str, block_id: str, block_ids: set[str]) -> bool:
+    if block_ids <= {block_id}:
+        result = run_rex("session", "kill", session_id)
+    elif block_id in block_ids:
+        result = run_rex("block", "close", "-s", session_id, block_id)
+    else:
+        return True
+    return result is not None and result.returncode == 0
 
 
 def created_block_id(document: dict | None, new_session: bool) -> str | None:
@@ -163,8 +177,6 @@ class RexSupervisorBackend(SupervisorMultiplexerBackend):
             block_ids = session_block_ids(session_id)
             if block_ids is None:
                 return
-            if block_id in block_ids:
-                result = run_rex("block", "close", "-s", session_id, block_id)
-                if result is None or result.returncode != 0:
-                    return
+            if not close_agent_block(session_id, block_id, block_ids):
+                return
         record_block(session_name, agent_name, None)
