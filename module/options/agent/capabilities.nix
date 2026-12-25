@@ -17,6 +17,11 @@
             default = [ ];
             description = "Tool patterns this agent must never invoke, written into whatever per-agent permission surface the harness provides. Composed additively with the agent type's default deny patterns.";
           };
+          remoteControlName = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Name under which the running session is reachable from the harness vendor's web and mobile apps. Null leaves remote control off. Only the claude harness supports it.";
+          };
           mcpServers = lib.mkOption {
             type = lib.types.nullOr (lib.types.attrsOf (lib.types.attrsOf lib.types.anything));
             default = null;

@@ -112,13 +112,16 @@ in
           modelFlag = "--model ${agent.model}";
           nameFlag = "--name ${name}";
           permissionModeFlag = "--permission-mode ${agent.permissionMode}";
+          remoteControlFlag = lib.optionalString (
+            agent.remoteControlName != null
+          ) "--remote-control ${lib.escapeShellArg agent.remoteControlName} ";
           skillDirectoryFlags = lib.concatMapStringsSep " " (
             directory: "--add-dir ${directory}"
           ) agent.skillDirectories;
           appendSystemPromptFlag = "--append-system-prompt \"$(cat ${instructionsFile})\"";
           mcpConfigFlags = agentScopedMcpConfigFlagsFor name agent;
         in
-        "${unshadowedBinaryPathAssignment} ${binaryInvocation} ${sessionArgvShellExpansion} ${channelLaunchFlags} ${modelFlag} ${nameFlag} ${permissionModeFlag} ${mcpConfigFlags}${appendSystemPromptFlag} ${skillDirectoryFlags}";
+        "${unshadowedBinaryPathAssignment} ${binaryInvocation} ${sessionArgvShellExpansion} ${channelLaunchFlags} ${modelFlag} ${nameFlag} ${permissionModeFlag} ${remoteControlFlag}${mcpConfigFlags}${appendSystemPromptFlag} ${skillDirectoryFlags}";
 
       buildRunOnceCommandFor =
         {
