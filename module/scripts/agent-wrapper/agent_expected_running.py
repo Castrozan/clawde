@@ -1,11 +1,13 @@
 import argparse
 import datetime
+import json
 import sys
 
 from active_hours_decision import (
     agent_should_run_now,
     read_active_hours_gate_configuration,
 )
+from agent_wrapper_processes import find_wrapper_process_id_for_agent
 from clawde_runtime_layout import (
     launch_config_path_for_agent,
     runtime_root_directory,
@@ -25,6 +27,7 @@ from on_demand_lease import (
 WEEKEND_FIRST_ISO_WEEKDAY = 6
 WEEKEND_DORMANCY_REASON = "weekday-only agent, weekend"
 ON_DEMAND_NOT_STARTED_REASON = "on demand, not started"
+WAITING_FOR_TRIGGER_REASON = "waiting for its trigger"
 OUTSIDE_ACTIVE_WINDOW_REASON = "outside active window"
 
 
@@ -55,6 +58,18 @@ def inactive_window_reason(agent_name: str, now: datetime.datetime) -> str:
     return f"outside active hours {active_hours_start}-{active_hours_end}"
 
 
+def agent_waits_for_its_trigger(agent_name: str) -> bool:
+    try:
+        with open(launch_config_path_for_agent(agent_name)) as launch_config_file:
+            launch_config = json.load(launch_config_file)
+    except (OSError, ValueError):
+        return False
+    return (
+        launch_config.get("launch_gate_interval_seconds") is not None
+        and find_wrapper_process_id_for_agent(agent_name) is None
+    )
+
+
 def dormancy_reason_for_agent(
     agent_name: str, now: datetime.datetime | None = None
 ) -> str | None:
@@ -66,6 +81,8 @@ def dormancy_reason_for_agent(
         agent_name, now
     ):
         return ON_DEMAND_NOT_STARTED_REASON
+    if agent_waits_for_its_trigger(agent_name):
+        return WAITING_FOR_TRIGGER_REASON
     return None
 
 
