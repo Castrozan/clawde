@@ -43,7 +43,7 @@ def run_command(command_argv):
 
 
 def run_health_check():
-    return run_command(["health-check"])
+    return run_command(["machine-status", "health"])
 
 
 def run_activating_switch():

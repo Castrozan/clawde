@@ -19,7 +19,9 @@ def is_failing_probe(probe: dict) -> bool:
 
 def health_check_summary(run_capturing) -> dict:
     return_code, output = run_capturing(
-        ["health-check", "--json"], Path.home(), HEALTH_CHECK_TIMEOUT_SECONDS
+        ["machine-status", "health", "--json"],
+        Path.home(),
+        HEALTH_CHECK_TIMEOUT_SECONDS,
     )
     if return_code == 127:
         return {"available": False}
