@@ -45,6 +45,8 @@ let
         "PYTHONPATH=${lib.escapeShellArg "${agentWrapperDirectory}:${sharedHarnessDirectory}"}"
         "${pkgs.python312}/bin/python3"
         "${agentPaneResponsivenessCheckerScript}"
+        "--agent-name"
+        (lib.escapeShellArg agentName)
         "--tmux-target"
         (lib.escapeShellArg "${agentConfig.tmuxSession}:${agentName}")
         "--launch-config"
