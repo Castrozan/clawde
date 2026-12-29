@@ -4,6 +4,7 @@
   homeDir,
   harnesses,
   discordCommand,
+  voiceBridgeFlagFor,
 }:
 let
   runtimeLocations = import ../../lib/runtime-locations.nix { inherit homeDir; };
@@ -142,6 +143,7 @@ let
           "--conversation-per-channel --concurrent-replies ${toString agent.channel.discord.concurrentReplies}";
       progressFlag = lib.optionalString agent.channel.discord.showProgress "--show-progress";
       hubSocketFlag = "--hub-socket ${lib.escapeShellArg (hubSocketPathFor name)}";
+      voiceFlag = voiceBridgeFlagFor name agent;
       hubEnvironment = "DISCORD_HUB_SOCKET=${lib.escapeShellArg (hubSocketPathFor name)} PATH=${discordCommand}/bin:$PATH ";
       bridgeArguments = lib.concatStringsSep " " [
         "${./scripts/bridge.py} ${discordBridgeIdentifyingArgumentsFor name} ${lib.escapeShellArg launchConfigPath}"
@@ -153,6 +155,7 @@ let
         progressFlag
         sandboxFlag
         bridgeOptionsFlag
+        voiceFlag
       ];
     in
     "${waitForTokenPrefix}${tokenAssignment}${hubEnvironment}PYTHONPATH=${./scripts}:${../../scripts/harness}:${../../scripts/agent-wrapper} exec ${bridgePythonEnvironment}/bin/python3 -P ${bridgeArguments}";

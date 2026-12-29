@@ -32,6 +32,12 @@ let
       inherit default description;
     };
 
+  voiceSupport = import ./voice.nix {
+    inherit lib pkgs secretsDirectory;
+    agentInstructionsFile = (import ../../lib/runtime-locations.nix { inherit homeDir; }).agentInstructionsFile;
+    getHarnessFor = agent: cfg.harnesses.${agent.harness} or null;
+  };
+
   discordCommand = import ./discord-command.nix {
     inherit pkgs lib;
     operatorSocketPath = "${homeDir}/.local/state/discord-hub/sockets/operator.sock";
@@ -47,6 +53,7 @@ let
       discordCommand
       ;
     inherit (cfg) harnesses;
+    inherit (voiceSupport) voiceBridgeFlagFor;
   };
   inherit (bridge)
     waitForSecretScript
@@ -194,6 +201,10 @@ in
                   recoveryPerHour = momentNumberOption 1 "Energy recovered every hour, up to the maximum.";
                   ignoredAfterMinutes = momentNumberOption 30 "Minutes after which an unanswered moment message counts as ignored.";
                 };
+              voice = lib.mkOption {
+                type = lib.types.submodule { options = import ./voice-options.nix { inherit lib; }; };
+                default = { };
+                description = "Taking part in Discord voice calls through the avatar. Off by default.";
               };
               sidecarLifetime = lib.mkOption {
                 type = lib.types.enum [
@@ -213,7 +224,8 @@ in
   };
 
   config = {
-    assertions = lib.mapAttrsToList (name: agent: {
+assertions = lib.concatLists [
+    (lib.mapAttrsToList (name: agent: {
       assertion =
         agent.channel.discord.ownerId != null
         || (
@@ -222,7 +234,17 @@ in
           && !agent.channel.discord.reach.directMessagesFromAnyone
         );
       message = "clawde.agents.${name}.channel.discord.ownerId must be set when moments or reach are enabled, because the mute needs an owner.";
-    }) agentsUsingDiscord;
+    }) agentsUsingDiscord)
+(
+lib.mapAttrsToList (
+        name: agent:
+        voiceSupport.voiceAssertionsFor {
+          inherit name agent;
+          transport = discordTransportForAgent agent;
+        }
+      ) agentsUsingDiscord
+)
+] ;
 
     clawde.channelAdapters.discord = {
       instructions = discordAdapterInstructions;
@@ -230,7 +252,7 @@ in
       instructionsFor =
         agent:
         if discordTransportForAgent agent == "sidecar" then
-          discordSidecarInstructionsFor agent
+voiceSupport.withVoiceSection agent.channel.discord.voice.enable (discordSidecarInstructionsFor agent)
         else
           discordAdapterInstructions;
 

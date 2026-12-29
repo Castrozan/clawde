@@ -71,6 +71,8 @@ let
       mcpServers ? null,
       sandboxEnable ? false,
       discordOptions ? { },
+      voice ? { },
+      sandboxReadOnlyPaths ? [ ],
     }:
     {
       type = "generic";
@@ -81,8 +83,10 @@ let
       channel.discord = discordOptions // {
         inherit transport;
         sandbox.enable = sandboxEnable;
+        sandbox.readOnlyPaths = sandboxReadOnlyPaths;
         sidecarLifetime = lifetime;
         botTokenSecretName = "fixture-discord-token";
+        inherit voice;
       };
       inherit mcpServers;
     };

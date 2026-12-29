@@ -109,7 +109,37 @@ let
     homeDir = fixtureHomeDirectory;
     inherit (sandboxedEvaluated.config.clawde) harnesses;
     discordCommand = linuxPkgs.hello;
+    voiceBridgeFlagFor = _name: _agent: "";
   };
+  voiceFixtureSettings = {
+    enable = true;
+    avatarProgram = "/fixture/avatar";
+    avatarBot = "fixture-bot";
+    names = [ "fixture" ];
+    speech.keySecretName = "fixture-speech-key";
+    speech.elevenlabs.voiceIdentifier = "fixture-voice";
+  };
+  voiceEvaluatedWith =
+    voice:
+    linuxEvaluation.evaluatedFor (discordAgentConfig {
+      harness = "codex";
+      transport = "sidecar";
+      lifetime = "service";
+      sandboxEnable = true;
+      inherit voice;
+    });
+  voiceOnEvaluated = voiceEvaluatedWith voiceFixtureSettings;
+  voiceWithoutAvatarEvaluated = voiceEvaluatedWith (
+    voiceFixtureSettings // { avatarProgram = null; }
+  );
+  voiceReadingTheKeyEvaluated = linuxEvaluation.evaluatedFor (discordAgentConfig {
+    harness = "codex";
+    transport = "sidecar";
+    lifetime = "service";
+    sandboxEnable = true;
+    voice = voiceFixtureSettings;
+    sandboxReadOnlyPaths = [ "${fixtureHomeDirectory}/.secrets/fixture-speech-key" ];
+  });
   sandboxSpecificationText = builtins.toJSON (
     sandboxBridge.sandboxSpecificationAttributesFor {
       name = "fixture-agent";
@@ -177,6 +207,32 @@ in
     (assertLacks "codex-open-session-takes-no-prompt" "CLAWDE_CHANNEL_PROMPT" codexOpenSessionCommand)
     (assertContains "sidecar-instructions-explain-the-discord-command" "discord call" (
       instructionsFor claudeSidecarEvaluated
+    ))
+    (assertLacks "voice-off-instructions-hide-the-voice-commands" "discord voice" (
+      instructionsFor claudeSidecarEvaluated
+    ))
+    (assertLacks "voice-off-instructions-leave-no-voice-tags" "discord-voice>" (
+      instructionsFor claudeSidecarEvaluated
+    ))
+    (assertContains "voice-on-instructions-explain-the-voice-commands" "discord voice" (
+      instructionsFor voiceOnEvaluated
+    ))
+    (assertion "voice-on-with-what-it-needs-passes" "true" (
+      stringify (failedAssertionMessagesFor voiceOnEvaluated == [ ])
+    ))
+    (assertion "voice-on-without-the-avatar-fails-loudly" "true" (
+      stringify (
+        lib.any (message: builtins.match ".*avatarProgram.*" message != null) (
+          failedAssertionMessagesFor voiceWithoutAvatarEvaluated
+        )
+      )
+    ))
+    (assertion "voice-on-with-a-readable-speech-key-fails-loudly" "true" (
+      stringify (
+        lib.any (message: builtins.match ".*Speech service keys stay outside.*" message != null) (
+          failedAssertionMessagesFor voiceReadingTheKeyEvaluated
+        )
+      )
     ))
     (assertContains "sidecar-bridge-serves-its-hub-socket" "--hub-socket" claudeSidecarProcess.command)
     (assertContains "sidecar-turns-find-the-hub-socket" "DISCORD_HUB_SOCKET="
