@@ -141,6 +141,14 @@ in
               };
               reach = {
                 allChannels = lib.mkEnableOption "answering, when addressed by mention or reply, in every channel, voice text chat and thread the bot's role can see in every server it is in, besides the listed channels, and catching up on them after downtime";
+                hears = lib.mkOption {
+                  type = lib.types.enum [
+                    "all"
+                    "mentions"
+                  ];
+                  default = "all";
+                  description = "What the bot hears in the channels that reach opens besides the listed ones. 'all' hears every message, as a listed channel does; 'mentions' hears only mentions and replies to the bot. The settings of a listed channel always win for that channel.";
+                };
                 directMessagesFromAnyone = lib.mkEnableOption "accepting direct messages from anyone who shares a server with the bot, besides the people listed for direct messages";
               };
               moments = {

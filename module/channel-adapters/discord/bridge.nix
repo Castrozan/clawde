@@ -81,6 +81,7 @@ let
       reach = {
         all_channels = discord.reach.allChannels;
         direct_messages = discord.reach.directMessagesFromAnyone;
+        inherit (discord.reach) hears;
       };
       moments = {
         inherit (moments) kinds;

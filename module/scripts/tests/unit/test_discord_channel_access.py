@@ -1,4 +1,5 @@
 import channel_access
+from moments.bridge_options import Reach
 import pytest
 
 ALLOWED_CHANNEL = "123"
@@ -131,4 +132,71 @@ def test_a_direct_message_needs_no_mention_and_no_channel_opt_in():
         False,
         False,
         True,
+    )
+
+
+def test_reach_that_hears_all_answers_every_message_in_an_unlisted_channel():
+    reach = Reach(all_channels=True)
+    assert channel_access.message_is_for_this_agent(
+        direct_message_access_document(),
+        "other-channel",
+        AUTHOR,
+        False,
+        False,
+        False,
+        reach,
+        False,
+    )
+
+
+def test_reach_that_hears_mentions_needs_an_address_in_an_unlisted_channel():
+    reach = Reach(all_channels=True, hears="mentions")
+    unaddressed = channel_access.message_is_for_this_agent(
+        direct_message_access_document(),
+        "other-channel",
+        AUTHOR,
+        False,
+        False,
+        False,
+        reach,
+        False,
+    )
+    addressed = channel_access.message_is_for_this_agent(
+        direct_message_access_document(),
+        "other-channel",
+        AUTHOR,
+        False,
+        True,
+        False,
+        reach,
+        True,
+    )
+    assert not unaddressed
+    assert addressed
+
+
+def test_the_settings_of_a_listed_channel_win_over_reach():
+    reach = Reach(all_channels=True, hears="all")
+    assert not channel_access.message_is_for_this_agent(
+        guild_access_document(requireMention=True),
+        ALLOWED_CHANNEL,
+        AUTHOR,
+        False,
+        False,
+        False,
+        reach,
+        False,
+    )
+
+
+def test_a_bot_is_never_heard_whatever_the_reach():
+    assert not channel_access.message_is_for_this_agent(
+        guild_access_document(),
+        "other-channel",
+        AUTHOR,
+        True,
+        False,
+        False,
+        Reach(all_channels=True),
+        False,
     )

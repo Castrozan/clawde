@@ -316,8 +316,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             self.is_mentioned_in(message),
             message.guild is None,
             self.bridge_options.reach,
-            self.bridge_options.reach.all_channels
-            and message_is_addressed_to_bot(message, self.user.id),
+            message_is_addressed_to_bot(message, self.user.id),
         ) and not self.is_silenced_by_mute(message)
 
     def is_silenced_by_mute(self, message: discord.Message) -> bool:

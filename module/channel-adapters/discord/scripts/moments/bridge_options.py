@@ -15,6 +15,7 @@ MOMENT_KINDS = (VOICE_GATHERING, ARRIVAL, LULL, REACTION, EVENT_START, WHIM)
 class Reach:
     all_channels: bool = False
     direct_messages: bool = False
+    hears: str = "all"
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,14 @@ def dataclass_from(cls, data: dict):
     return cls(**data)
 
 
+REACH_HEARS = ("all", "mentions")
+
+
+def validate_reach(reach: Reach) -> None:
+    if reach.hears not in REACH_HEARS:
+        raise ValueError(f"reach hears must be one of {list(REACH_HEARS)}")
+
+
 def validate_moment_options(options: MomentOptions) -> None:
     unknown_kinds = set(options.kinds) - set(MOMENT_KINDS)
     if unknown_kinds:
@@ -97,9 +106,11 @@ def parse_bridge_options(data: dict) -> BridgeOptions:
         },
     )
     validate_moment_options(moments)
+    reach = dataclass_from(Reach, data.get("reach", {}))
+    validate_reach(reach)
     options = BridgeOptions(
         owner_id=data.get("owner_id"),
-        reach=dataclass_from(Reach, data.get("reach", {})),
+        reach=reach,
         moments=moments,
     )
     if options.moments_are_on and options.owner_id is None:

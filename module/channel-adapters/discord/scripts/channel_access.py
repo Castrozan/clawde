@@ -83,7 +83,7 @@ def message_is_for_this_agent(
             access_document, author_identifier
         )
     if channel_identifier not in allowed_channel_identifiers(access_document):
-        return reach.all_channels and addressed_to_agent
+        return reach.all_channels and (reach.hears == "all" or addressed_to_agent)
     if not author_is_allowed_in_channel(
         access_document, channel_identifier, author_identifier
     ):

@@ -77,3 +77,14 @@ def test_the_mute_needs_only_an_owner():
     assert options == BridgeOptions(owner_id=OWNER)
     assert options.mute_is_available
     assert not options.moments_are_on
+
+
+def test_what_reach_hears_defaults_to_all_and_accepts_mentions():
+    assert parse_bridge_options({"reach": {"all_channels": True}}).reach.hears == "all"
+    options = parse_bridge_options({"reach": {"hears": "mentions"}})
+    assert options.reach.hears == "mentions"
+
+
+def test_an_unknown_reach_hearing_fails_loudly():
+    with pytest.raises(ValueError, match="hears"):
+        parse_bridge_options({"reach": {"hears": "whispers"}})
