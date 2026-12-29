@@ -95,7 +95,7 @@ let
     pkgs = linuxPkgs;
     inherit lib;
     homeDir = fixtureHomeDirectory;
-    harnesses = sandboxedEvaluated.config.clawde.harnesses;
+    inherit (sandboxedEvaluated.config.clawde) harnesses;
     discordCommand = linuxPkgs.hello;
   };
   sandboxSpecificationText = builtins.toJSON (
