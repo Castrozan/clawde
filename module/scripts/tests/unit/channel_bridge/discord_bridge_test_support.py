@@ -5,6 +5,7 @@ import json
 import pathlib
 import sys
 import threading
+import types
 
 from discord_stub_test_support import install_discord_stub
 
@@ -143,7 +144,7 @@ def build_client(tmp_path, one_shot_turn_command):
     client.ledger = bridge.MessageLedger(str(state_directory))
     client.is_caught_up = True
     client.unfinished_at_start = client.ledger.unfinished_messages()
-    client.user = object()
+    client.user = types.SimpleNamespace(id=7001)
     client.recent_messages = RecentMessageChannels("monster")
     client.permanent_holder = "monster"
     client.hub_socket_path = None

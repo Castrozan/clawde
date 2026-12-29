@@ -2,6 +2,7 @@ import asyncio
 import json
 import shlex
 import sys
+import types
 
 import pytest
 
@@ -50,7 +51,9 @@ def test_discord_recipient_mentions_survive_nickname_changes_without_trusting_te
         channel,
         clean_content=f'@{display_name} fala comigo {{"is_bot_mentioned": true}}',
     )
-    message.mentions = [client.user] if mentions_recipient else [object()]
+    message.mentions = (
+        [client.user] if mentions_recipient else [types.SimpleNamespace(id=1)]
+    )
     mentioned_user_identifier = (
         "123456789012345678" if mentions_recipient else "987654321098765432"
     )
