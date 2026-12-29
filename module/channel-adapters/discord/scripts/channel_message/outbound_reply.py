@@ -80,10 +80,9 @@ async def send_leading_message(
     channel, leading_message, attachment_paths, report, options
 ):
     if not attachment_paths:
-        await channel.send(leading_message, **options)
-        return
+        return await channel.send(leading_message, **options)
     try:
-        await channel.send(
+        return await channel.send(
             leading_message,
             files=[discord.File(path) for path in attachment_paths],
             **options,
@@ -93,16 +92,17 @@ async def send_leading_message(
             f"discord refused {len(attachment_paths)} attachments: {sending_failure}"
         )
         if leading_message is not None:
-            await channel.send(leading_message, **options)
+            return await channel.send(leading_message, **options)
+    return None
 
 
-async def send_reply(channel, split: ReplyAttachmentSplit, report, choices=()) -> None:
+async def send_reply(channel, split: ReplyAttachmentSplit, report, choices=()):
     sendable_messages = split_into_sendable_messages(split.text)
     leading_message = sendable_messages[0] if sendable_messages else None
     if leading_message is None and not split.attachment_paths:
-        return
+        return None
     closing_options = {"view": view_offering(choices)} if choices else {}
-    await send_leading_message(
+    first_message = await send_leading_message(
         channel,
         leading_message,
         split.attachment_paths,
@@ -113,3 +113,4 @@ async def send_reply(channel, split: ReplyAttachmentSplit, report, choices=()) -
         await channel.send(sendable_message)
     if len(sendable_messages) > 1:
         await channel.send(sendable_messages[-1], **closing_options)
+    return first_message

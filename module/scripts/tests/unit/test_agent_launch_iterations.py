@@ -32,8 +32,9 @@ def _patch_common(monkeypatch, resume_session_missing=False):
     monkeypatch.setattr(
         agent_launch_iterations,
         "run_launch_command_to_completion",
-        lambda launch_command, *args, **kwargs: launches.append(launch_command)
-        or (1.0, False, resume_session_missing),
+        lambda launch_command, *args, **kwargs: (
+            launches.append(launch_command) or (1.0, False, resume_session_missing)
+        ),
     )
     slept = []
     monkeypatch.setattr(

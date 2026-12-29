@@ -188,6 +188,18 @@ class HubOperations:
         await self.connections[bot].react(int(channel_id), message_id, request["emoji"])
         return {"reacted": True}
 
+    async def verb_mute(self, request: dict, bound_bot: str | None) -> dict:
+        bot = self.resolve_bot(request, bound_bot)
+        if hasattr(self.connections[bot], "forward"):
+            return await self.forwarded(bot, request)
+        connection = self.connections[bot]
+        if not hasattr(connection, "set_muted"):
+            raise HubError(f"{bot} has no mute")
+        state = request.get("state")
+        if state in ("on", "off"):
+            await connection.set_muted(state == "on")
+        return {"bot": bot, "muted": connection.currently_muted()}
+
     async def verb_call(self, request: dict, bound_bot: str | None):
         bot = self.resolve_bot(request, bound_bot)
         if hasattr(self.connections[bot], "forward"):

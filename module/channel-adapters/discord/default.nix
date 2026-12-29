@@ -16,7 +16,21 @@ let
   discordTransportResolution = import ../../lib/discord-transport.nix { inherit lib; };
 
   discordAdapterInstructions = builtins.readFile ./instructions/discord-runtime.md;
-  discordSidecarAdapterInstructions = builtins.readFile ./instructions/discord-runtime-sidecar.md;
+  discordSidecarInstructionsText = builtins.readFile ./instructions/discord-runtime-sidecar.md;
+  discordMomentsInstructionsMarker = "<discord-moments>";
+  discordSidecarInstructionsFor =
+    agent:
+    if agent.channel.discord.moments.kinds == [ ] then
+      builtins.head (lib.splitString discordMomentsInstructionsMarker discordSidecarInstructionsText)
+    else
+      discordSidecarInstructionsText;
+
+  momentNumberOption =
+    default: description:
+    lib.mkOption {
+      type = lib.types.number;
+      inherit default description;
+    };
 
   discordCommand = import ./discord-command.nix {
     inherit pkgs lib;
@@ -120,6 +134,58 @@ in
                 description = "How many channels a sidecar agent answers at the same time when 'conversation' is 'channel'. Messages of one channel are always answered in order, and each running reply is a harness process of its own.";
               };
               showProgress = lib.mkEnableOption "a short line in the channel while a sidecar reply that was asked for by mention or direct message takes long. It names the kind of step, never the command, and is removed when the reply ends";
+              ownerId = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Discord user id of the person who owns this bot. Only this person's messages start turns while the bridge is muted, and only this person may use /mute and /unmute. Needed by reach and by moments.";
+              };
+              reach = {
+                allChannels = lib.mkEnableOption "answering, when addressed by mention or reply, in every channel, voice text chat and thread the bot's role can see in every server it is in, besides the listed channels, and catching up on them after downtime";
+                directMessagesFromAnyone = lib.mkEnableOption "accepting direct messages from anyone who shares a server with the bot, besides the people listed for direct messages";
+              };
+              moments = {
+                kinds = lib.mkOption {
+                  type = lib.types.listOf (
+                    lib.types.enum [
+                      "voice_gathering"
+                      "arrival"
+                      "lull"
+                      "reaction"
+                      "event_start"
+                      "whim"
+                    ]
+                  );
+                  default = [ ];
+                  description = "The moments that may start a turn without a message. Empty turns moments off. Each kind asks the gateway only for the events it needs. 'arrival' needs the server members intent enabled for the application, and stays off with a log line when it is not.";
+                };
+                gatheringMinimumPeople = momentNumberOption 2 "People who must be in one voice channel for a voice_gathering.";
+                gatheringMinutes = momentNumberOption 2 "Minutes those people must stay together before a voice_gathering fires.";
+                returningAfterDays = momentNumberOption 14 "Days of silence after which writing again counts as an arrival.";
+                lullMinimumMessages = momentNumberOption 15 "Messages within the lull window that make a channel lively.";
+                lullWindowMinutes = momentNumberOption 20 "Minutes in which the lively messages must fall.";
+                lullQuietMinutes = momentNumberOption 10 "Minutes of silence after a lively channel before a lull fires.";
+                reactionMaximumAgeMinutes = momentNumberOption 10 "A reaction starts a turn only when the reacted message of the bot is younger than this. Older ones only move energy.";
+                whimRecentActivityMinutes = momentNumberOption 60 "A whim fires only when someone in the server wrote within this many minutes.";
+                whimDailyLimit = momentNumberOption 3 "Whims per server and local day, at most.";
+                whimMinimumGapMinutes = momentNumberOption 45 "Least minutes between the plan of a whim and its time.";
+                whimMaximumGapMinutes = momentNumberOption 240 "Most minutes between the plan of a whim and its time.";
+                activeHoursStart = momentNumberOption 9 "Local hour, 0 to 24, from which whims may fire.";
+                activeHoursEnd = momentNumberOption 23 "Local hour, 0 to 24, at which whims stop.";
+                timeZone = lib.mkOption {
+                  type = lib.types.str;
+                  default = "UTC";
+                  description = "IANA time zone of the active hours and of the whim day.";
+                };
+                energy = {
+                  maximum = momentNumberOption 10 "Most energy a server can hold.";
+                  wakeThreshold = momentNumberOption 2 "A moment becomes a turn only while the server's energy is at least this.";
+                  speakCost = momentNumberOption 2 "Energy spent when a moment makes the bot speak.";
+                  ignoredCost = momentNumberOption 2 "Energy spent besides, when nobody replied or reacted to what a moment made the bot say.";
+                  replyGain = momentNumberOption 2 "Energy given back by a reply or a reaction to the bot's message.";
+                  recoveryPerHour = momentNumberOption 1 "Energy recovered every hour, up to the maximum.";
+                  ignoredAfterMinutes = momentNumberOption 30 "Minutes after which an unanswered moment message counts as ignored.";
+                };
+              };
               sidecarLifetime = lib.mkOption {
                 type = lib.types.enum [
                   "agent"
@@ -138,13 +204,24 @@ in
   };
 
   config = {
+    assertions = lib.mapAttrsToList (name: agent: {
+      assertion =
+        agent.channel.discord.ownerId != null
+        || (
+          agent.channel.discord.moments.kinds == [ ]
+          && !agent.channel.discord.reach.allChannels
+          && !agent.channel.discord.reach.directMessagesFromAnyone
+        );
+      message = "clawde.agents.${name}.channel.discord.ownerId must be set when moments or reach are enabled, because the mute needs an owner.";
+    }) agentsUsingDiscord;
+
     clawde.channelAdapters.discord = {
       instructions = discordAdapterInstructions;
 
       instructionsFor =
         agent:
         if discordTransportForAgent agent == "sidecar" then
-          discordSidecarAdapterInstructions
+          discordSidecarInstructionsFor agent
         else
           discordAdapterInstructions;
 

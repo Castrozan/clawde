@@ -2,8 +2,10 @@ import argparse
 import asyncio
 import contextlib
 import os
+import random
 import sys
 import threading
+import time
 
 import discord
 from channel_access import (
@@ -12,7 +14,9 @@ from channel_access import (
     message_is_for_this_agent,
 )
 from hub.discord_actions import DiscordActions
+from hub.hub_errors import HubError
 from hub.hub_operations import HubOperations
+from hub.message_intake import message_is_addressed_to_bot
 from hub.recent_message_channels import NoSeats, RecentMessageChannels
 from hub.socket_server import serve_unix_socket
 from channel_message.inbound_context import prompt_with_discord_message_context
@@ -36,6 +40,17 @@ from channel_turn.running_turn import RunningTurn
 from channel_turn.sandbox import TurnSandbox, load_turn_sandbox
 from message_ledger import ANSWERED, MessageLedger, UnfinishedMessage
 from missed_messages import missed_messages, open_channel
+from moments.bridge_options import BridgeOptions, load_bridge_options
+from moments.energy import Energy
+from moments.engine import MomentEngine
+from moments.gateway_intents import (
+    apply_moment_intents,
+    options_the_application_can_serve,
+)
+from moments.moment import Moment, moment_envelope
+from moments.moment_source import MomentSource
+from moments.moment_store import MomentStore
+from moments.mute import Mute
 from reply_choices import (
     chosen_label,
     message_choosing,
@@ -60,6 +75,11 @@ def log(agent_name: str, message: str) -> None:
 
 
 class AgentBridgeClient(DiscordActions, discord.Client):
+    bridge_options = BridgeOptions()
+    mute = None
+    moment_engine = None
+    moment_source = None
+
     def __init__(
         self,
         agent_name: str,
@@ -73,8 +93,11 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         concurrent_replies: int = 1,
         shows_progress: bool = False,
         hub_socket_path: str | None = None,
+        bridge_options: BridgeOptions = BridgeOptions(),
     ):
-        intents = discord.Intents.default()
+        intents = apply_moment_intents(
+            discord.Intents.default(), bridge_options.moments.kinds
+        )
         intents.message_content = True
         super().__init__(
             intents=intents,
@@ -104,6 +127,27 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         self.ledger = MessageLedger(state_directory)
         self.is_caught_up = False
         self.unfinished_at_start = self.ledger.unfinished_messages()
+        self.bridge_options = bridge_options
+        self.start_moments(state_directory)
+
+    def start_moments(self, state_directory: str) -> None:
+        if not self.bridge_options.mute_is_available:
+            return
+        store = MomentStore(state_directory)
+        self.mute = Mute(store, self.bridge_options.owner_id, time.time)
+        if not self.bridge_options.moments_are_on:
+            return
+        energy = Energy(store, self.bridge_options.moments.energy, time.time)
+        self.moment_engine = MomentEngine(
+            self.bridge_options, store, energy, self.mute, time.time
+        )
+        self.moment_source = MomentSource(
+            self, self.bridge_options, self.moment_engine, time.time, random.Random()
+        )
+        self.moment_source.register_events()
+
+    def report_moment_failure(self, note: str) -> None:
+        log(self.agent_name, note)
 
     async def serve_hub_socket(self) -> None:
         async def handle(request: dict) -> dict:
@@ -121,6 +165,8 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             await self.slash_commands.sync()
         except discord.HTTPException as failure:
             log(self.agent_name, f"cannot register slash commands: {failure}")
+        if self.moment_source is not None:
+            self.moment_clock = asyncio.ensure_future(self.moment_source.run_clock())
 
     async def stop_current_turn(self, channel_identifier: str) -> str:
         if self.conversations.in_channel(channel_identifier).running_turn.stop():
@@ -144,7 +190,47 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                     )
         return "Started a fresh conversation."
 
-    async def describe_status(self, channel_identifier: str) -> str:
+    def currently_muted(self) -> bool:
+        return self.mute is not None and self.mute.is_muted()
+
+    async def set_muted(self, muted: bool) -> bool:
+        if self.mute is None:
+            raise HubError("the mute needs an owner id in the bridge options")
+        self.mute.set_muted(muted)
+        log(self.agent_name, "muted" if muted else "unmuted")
+        return muted
+
+    async def change_mute_from_command(self, muted: bool) -> str:
+        try:
+            await self.set_muted(muted)
+        except HubError as failure:
+            return str(failure)
+        if muted:
+            return "Muted. No moment fires and only the owner starts turns."
+        return "Unmuted."
+
+    def user_is_the_owner(self, user_identifier: int) -> bool:
+        return self.mute is not None and self.mute.is_owner(user_identifier)
+
+    def describe_mute_and_energy(self, guild_identifier: int | None) -> str:
+        if self.mute is None:
+            return ""
+        lines = [f"Muted: {'yes' if self.mute.is_muted() else 'no'}"]
+        if self.moment_engine is not None:
+            energy = self.moment_engine.energy
+            guilds = (
+                [guild_identifier]
+                if guild_identifier
+                else energy.store.known_energy_guilds()
+            )
+            lines += [f"Energy {guild}: {energy.describe(guild)}" for guild in guilds]
+            if not guilds:
+                lines.append("Energy: full in every server")
+        return "\n".join(lines) + "\n"
+
+    async def describe_status(
+        self, channel_identifier: str, guild_identifier: int | None = None
+    ) -> str:
         harness_name, _ = resolve_active_one_shot_turn_command(self.launch_config_path)
         conversation = self.conversations.in_channel(channel_identifier)
         seconds = conversation.running_turn.seconds_running()
@@ -154,8 +240,9 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         return (
             f"Agent: {harness_name}\nNow: {activity}\n"
             f"Replies running: {self.conversations.replies_running()}\n"
-            f"Unfinished messages: {unfinished}\nSandbox: {isolation}"
-        )
+            f"Unfinished messages: {unfinished}\nSandbox: {isolation}\n"
+            f"{self.describe_mute_and_energy(guild_identifier)}"
+        ).rstrip("\n")
 
     async def on_ready(self):
         log(self.agent_name, f"connected as {self.user}")
@@ -179,6 +266,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             self.access_document_reader(),
             self.ledger,
             lambda note: log(self.agent_name, note),
+            self.bridge_options.reach,
         )
         claimed = [
             message
@@ -227,7 +315,23 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             message.author.bot,
             self.is_mentioned_in(message),
             message.guild is None,
-        )
+            self.bridge_options.reach,
+            self.bridge_options.reach.all_channels
+            and message_is_addressed_to_bot(message, self.user.id),
+        ) and not self.is_silenced_by_mute(message)
+
+    def is_silenced_by_mute(self, message: discord.Message) -> bool:
+        return self.mute is not None and self.mute.silences(message.author.id)
+
+    def note_message_for_moments(self, message: discord.Message) -> None:
+        if self.moment_source is None:
+            return
+        try:
+            self.moment_source.note_message(
+                message, message_is_addressed_to_bot(message, self.user.id)
+            )
+        except Exception as failure:
+            log(self.agent_name, f"cannot note a message for moments: {failure!r}")
 
     async def give_up_on(self, message: discord.Message) -> None:
         self.ledger.finish(message.id)
@@ -330,7 +434,10 @@ class AgentBridgeClient(DiscordActions, discord.Client):
 
     async def on_message(self, message: discord.Message):
         self.recent_messages.remember(message.id, message.channel.id)
+        self.note_message_for_moments(message)
         if not self.is_for_this_agent(message):
+            if self.is_silenced_by_mute(message) and self.is_caught_up:
+                self.ledger.advance_cursor(message.channel.id, message.id)
             return
         if not self.ledger.claim(message.id, message.channel.id):
             return
@@ -349,18 +456,80 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             lambda note: log(self.agent_name, note),
         )
 
+    def next_turn_command(self) -> tuple[str, str | None]:
+        with self.harness_record_guard:
+            harness_for_next_channel_turn(self.launch_config_path, self.agent_name)
+        return resolve_active_one_shot_turn_command(self.launch_config_path)
+
+    async def answer_moment(self, moment: Moment) -> None:
+        channel_identifier = str(moment.channel_id)
+        conversation = self.conversations.in_channel(channel_identifier)
+        if conversation.lock.locked():
+            log(self.agent_name, f"{moment.kind} skipped: {channel_identifier} is busy")
+            return
+        try:
+            channel = await open_channel(self, moment.channel_id)
+        except discord.HTTPException as failure:
+            log(self.agent_name, f"{moment.kind} skipped: {failure}")
+            return
+        async with conversation.lock, self.conversations.reply_slots:
+            active_harness_name, one_shot_turn_command = self.next_turn_command()
+            if one_shot_turn_command is None:
+                log(
+                    self.agent_name, f"active harness {active_harness_name} has no turn"
+                )
+                return
+            result = await asyncio.to_thread(
+                self.run_turn_on_the_first_working_harness,
+                active_harness_name,
+                one_shot_turn_command,
+                moment_envelope(moment),
+                channel_identifier,
+            )
+        if not result.succeeded or result.stopped:
+            log(self.agent_name, f"{moment.kind} turn ended without an answer")
+            return
+        if result.discarded_reply_reason:
+            log(
+                self.agent_name,
+                f"{moment.kind} discarded: {result.discarded_reply_reason}",
+            )
+            return
+        if not result.reply or self.currently_muted():
+            log(self.agent_name, f"{moment.kind} in {channel_identifier}: silence")
+            return
+        await self.deliver_moment_answer(channel, moment, result)
+
+    async def deliver_moment_answer(
+        self, channel, moment: Moment, result: ChannelTurnResult
+    ) -> None:
+        split = split_reply_into_text_and_attachments(
+            result.reply, self.workspace_directory
+        )
+        for refused_path in split.refused_paths:
+            log(self.agent_name, f"refused to attach {refused_path}")
+        try:
+            first_message = await send_reply(
+                channel,
+                split,
+                lambda note: log(self.agent_name, note),
+                choices=result.choices,
+            )
+        except discord.HTTPException as failure:
+            log(self.agent_name, f"cannot deliver {moment.kind}: {failure}")
+            return
+        if first_message is not None:
+            self.moment_engine.note_spoken(
+                moment.guild_id, moment.channel_id, first_message.id
+            )
+        log(self.agent_name, f"{moment.kind} in {moment.channel_id}: spoke")
+
     async def answer_claimed_message(self, message: discord.Message) -> None:
         conversation = self.conversations.in_channel(str(message.channel.id))
         async with conversation.lock:
             async with message.channel.typing(), self.conversations.reply_slots:
                 self.ledger.begin_turn(message.id)
-                with self.harness_record_guard:
-                    harness_for_next_channel_turn(
-                        self.launch_config_path, self.agent_name
-                    )
-                active_harness_name, one_shot_turn_command = (
-                    resolve_active_one_shot_turn_command(self.launch_config_path)
-                )
+                active_harness_name, one_shot_turn_command = self.next_turn_command()
                 if one_shot_turn_command is None:
                     log(
                         self.agent_name,
@@ -451,6 +620,10 @@ def parse_arguments() -> argparse.Namespace:
         help="Unix socket on which the bridge serves the discord command for its bot.",
     )
     parser.add_argument(
+        "--bridge-options",
+        help="JSON file naming the owner, the reach and the moments of this bridge.",
+    )
+    parser.add_argument(
         "--sandbox-specification",
         help="JSON file naming the only files a turn may see. Without it a turn "
         "has the full access of the user running the bridge.",
@@ -478,6 +651,11 @@ def main() -> None:
         arguments.concurrent_replies,
         arguments.show_progress,
         arguments.hub_socket,
+        options_the_application_can_serve(
+            load_bridge_options(arguments.bridge_options),
+            bot_token,
+            lambda note: log(arguments.agent_name, note),
+        ),
     ).run(bot_token, log_handler=None)
 
 

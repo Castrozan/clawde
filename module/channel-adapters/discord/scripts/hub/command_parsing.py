@@ -12,6 +12,7 @@ VERB_OPTIONS = {
     "say": ("--file", "--choice"),
     "react": (),
     "call": (),
+    "mute": (),
     "relay": (),
 }
 TEXT_VERBS = ("reply", "say")
@@ -24,6 +25,7 @@ MINIMUM_WORDS = {
     "say": 1,
     "react": 2,
     "call": 2,
+    "mute": 0,
     "relay": 0,
 }
 USAGE = """usage: discord [--bot BOT] [--host HOST] VERB ...
@@ -35,7 +37,8 @@ USAGE = """usage: discord [--bot BOT] [--host HOST] VERB ...
   reply ID TEXT... [--file PATH]... [--choice LABEL]...
   say CHANNEL TEXT... [--file PATH]... [--choice LABEL]...
   react ID EMOJI
-  call METHOD PATH [JSON]"""
+  call METHOD PATH [JSON]
+  mute [on|off]"""
 
 
 @dataclass

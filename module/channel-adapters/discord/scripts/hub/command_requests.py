@@ -42,6 +42,14 @@ def integer_word(word: str, what: str) -> int:
     return int(word)
 
 
+def mute_state(words: list[str]) -> str | None:
+    if not words:
+        return None
+    if words[0] not in ("on", "off"):
+        raise HubError(f"mute takes on or off, got {words[0]!r}")
+    return words[0]
+
+
 def build_request(command: ParsedCommand, environment: dict, run, machine: str) -> dict:
     verb = command.verb
     request: dict = {"verb": verb}
@@ -77,6 +85,8 @@ def build_request(command: ParsedCommand, environment: dict, run, machine: str) 
     elif verb == "react":
         request["message_id"] = integer_word(words[0], "message_id")
         request["emoji"] = words[1]
+    elif verb == "mute":
+        request["state"] = mute_state(words)
     elif verb == "call":
         request["method"] = words[0]
         request["path"] = words[1]

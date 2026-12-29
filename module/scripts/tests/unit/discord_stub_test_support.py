@@ -60,7 +60,7 @@ def install_discord_stub():
     discord_stub.Client = type("Client", (), {})
     discord_stub.Message = object
     discord_stub.Intents = type(
-        "Intents", (), {"default": staticmethod(lambda: object())}
+        "Intents", (), {"default": staticmethod(lambda: types.SimpleNamespace())}
     )
     discord_stub.DiscordException = StubDiscordException
     discord_stub.HTTPException = StubDiscordHTTPException

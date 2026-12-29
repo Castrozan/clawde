@@ -1,6 +1,8 @@
 import json
 import os
 
+from moments.bridge_options import Reach
+
 
 def load_access_document(state_directory: str) -> dict:
     try:
@@ -71,13 +73,17 @@ def message_is_for_this_agent(
     author_is_a_bot: bool,
     agent_was_mentioned: bool,
     message_is_a_direct_message: bool,
+    reach: Reach = Reach(),
+    addressed_to_agent: bool = False,
 ) -> bool:
     if author_is_a_bot:
         return False
     if message_is_a_direct_message:
-        return author_may_direct_message(access_document, author_identifier)
+        return reach.direct_messages or author_may_direct_message(
+            access_document, author_identifier
+        )
     if channel_identifier not in allowed_channel_identifiers(access_document):
-        return False
+        return reach.all_channels and addressed_to_agent
     if not author_is_allowed_in_channel(
         access_document, channel_identifier, author_identifier
     ):

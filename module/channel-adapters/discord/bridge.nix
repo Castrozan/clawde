@@ -17,6 +17,7 @@ let
 
   bridgePythonEnvironment = pkgs.python312.withPackages (pythonPackages: [
     pythonPackages.discordpy
+    pythonPackages.tzdata
   ]);
 
   discordBridgeIdentifyingArgumentsFor =
@@ -69,6 +70,52 @@ let
       builtins.toJSON (sandboxSpecificationAttributesFor arguments)
     );
 
+  bridgeOptionsAttributesFor =
+    agent:
+    let
+      discord = agent.channel.discord;
+      inherit (discord) moments;
+    in
+    {
+      owner_id = discord.ownerId;
+      reach = {
+        all_channels = discord.reach.allChannels;
+        direct_messages = discord.reach.directMessagesFromAnyone;
+      };
+      moments = {
+        inherit (moments) kinds;
+        gathering_minimum_people = moments.gatheringMinimumPeople;
+        gathering_minutes = moments.gatheringMinutes;
+        returning_after_days = moments.returningAfterDays;
+        lull_minimum_messages = moments.lullMinimumMessages;
+        lull_window_minutes = moments.lullWindowMinutes;
+        lull_quiet_minutes = moments.lullQuietMinutes;
+        reaction_maximum_age_minutes = moments.reactionMaximumAgeMinutes;
+        whim_recent_activity_minutes = moments.whimRecentActivityMinutes;
+        whim_daily_limit = moments.whimDailyLimit;
+        whim_minimum_gap_minutes = moments.whimMinimumGapMinutes;
+        whim_maximum_gap_minutes = moments.whimMaximumGapMinutes;
+        active_hours_start = moments.activeHoursStart;
+        active_hours_end = moments.activeHoursEnd;
+        time_zone = moments.timeZone;
+        energy = {
+          inherit (moments.energy) maximum;
+          wake_threshold = moments.energy.wakeThreshold;
+          speak_cost = moments.energy.speakCost;
+          ignored_cost = moments.energy.ignoredCost;
+          reply_gain = moments.energy.replyGain;
+          recovery_per_hour = moments.energy.recoveryPerHour;
+          ignored_after_minutes = moments.energy.ignoredAfterMinutes;
+        };
+      };
+    };
+
+  bridgeOptionsFileFor =
+    { name, agent }:
+    pkgs.writeText "clawde-discord-bridge-options-${name}.json" (
+      builtins.toJSON (bridgeOptionsAttributesFor agent)
+    );
+
   discordBridgeCommandFor =
     {
       name,
@@ -84,6 +131,9 @@ let
       sandboxFlag = lib.optionalString agent.channel.discord.sandbox.enable "--sandbox-specification ${
         sandboxSpecificationFor { inherit name agent workspaceDirectory; }
       }";
+      bridgeOptionsFlag = lib.optionalString (
+        agent.channel.discord.ownerId != null
+      ) "--bridge-options ${bridgeOptionsFileFor { inherit name agent; }}";
       rotationFlag = lib.optionalString agent.dailySessionRotation "--daily-session-rotation";
       conversationFlag =
         lib.optionalString (agent.channel.discord.conversation == "channel")
@@ -100,6 +150,7 @@ let
         conversationFlag
         progressFlag
         sandboxFlag
+        bridgeOptionsFlag
       ];
     in
     "${waitForTokenPrefix}${tokenAssignment}${hubEnvironment}PYTHONPATH=${./scripts}:${../../scripts/harness}:${../../scripts/agent-wrapper} exec ${bridgePythonEnvironment}/bin/python3 -P ${bridgeArguments}";
@@ -111,6 +162,7 @@ in
     discordBridgeProcessMatchPatternFor
     discordBridgeCommandFor
     sandboxSpecificationAttributesFor
+    bridgeOptionsAttributesFor
     hubSocketPathFor
     ;
 }

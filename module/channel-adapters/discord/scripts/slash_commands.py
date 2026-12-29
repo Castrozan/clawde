@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 
 REFUSAL = "Only the operator can use this command."
+OWNER_REFUSAL = "Only the owner can use this command."
 
 
 def is_operator(access_document: dict, user_identifier: int) -> bool:
@@ -10,7 +11,7 @@ def is_operator(access_document: dict, user_identifier: int) -> bool:
 
 
 def register_slash_commands(client) -> app_commands.CommandTree:
-    actions = {
+    operator_actions = {
         "stop": (
             "Stop the reply being written now",
             lambda interaction: client.stop_current_turn(str(interaction.channel_id)),
@@ -23,11 +24,23 @@ def register_slash_commands(client) -> app_commands.CommandTree:
         ),
         "status": (
             "Show what this agent is doing",
-            lambda interaction: client.describe_status(str(interaction.channel_id)),
+            lambda interaction: client.describe_status(
+                str(interaction.channel_id), interaction.guild_id
+            ),
+        ),
+    }
+    owner_actions = {
+        "mute": (
+            "Stop every moment and every message but the owner's",
+            lambda interaction: client.change_mute_from_command(True),
+        ),
+        "unmute": (
+            "Let moments and messages start turns again",
+            lambda interaction: client.change_mute_from_command(False),
         ),
     }
     tree = app_commands.CommandTree(client)
-    for name, (description, action) in actions.items():
+    for name, (description, action) in operator_actions.items():
         tree.add_command(
             app_commands.Command(
                 name=name,
@@ -35,14 +48,37 @@ def register_slash_commands(client) -> app_commands.CommandTree:
                 callback=operator_command(client, action),
             )
         )
+    for name, (description, action) in owner_actions.items():
+        tree.add_command(
+            app_commands.Command(
+                name=name,
+                description=description,
+                callback=owner_command(client, action),
+            )
+        )
     return tree
 
 
-def operator_command(client, action):
-    async def respond(interaction: discord.Interaction) -> None:
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        permitted = is_operator(client.access_document_reader(), interaction.user.id)
-        answer = await action(interaction) if permitted else REFUSAL
-        await interaction.followup.send(answer, ephemeral=True)
+def command_restricted_to(permitted_for, refusal: str):
+    def restrict(client, action):
+        async def respond(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            permitted = permitted_for(client, interaction.user.id)
+            answer = await action(interaction) if permitted else refusal
+            await interaction.followup.send(answer, ephemeral=True)
 
-    return respond
+        return respond
+
+    return restrict
+
+
+operator_command = command_restricted_to(
+    lambda client, user_identifier: is_operator(
+        client.access_document_reader(), user_identifier
+    ),
+    REFUSAL,
+)
+owner_command = command_restricted_to(
+    lambda client, user_identifier: client.user_is_the_owner(user_identifier),
+    OWNER_REFUSAL,
+)

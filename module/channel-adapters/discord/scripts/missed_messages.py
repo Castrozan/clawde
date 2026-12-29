@@ -2,6 +2,8 @@ import datetime
 
 import discord
 from channel_access import allowed_channel_identifiers, direct_messages_are_disabled
+from moments.bridge_options import Reach
+from moments.reach_channels import channels_in_reach
 
 CATCH_UP_WINDOW = datetime.timedelta(hours=12)
 CATCH_UP_LIMIT_PER_CHANNEL = 20
@@ -14,9 +16,14 @@ async def open_channel(client, channel_identifier: int):
     )
 
 
-async def channels_to_catch_up(client, access_document: dict, report) -> list:
-    channels = []
+async def channels_to_catch_up(
+    client, access_document: dict, report, reach: Reach = Reach()
+) -> list:
+    channels = channels_in_reach(client, reach)
+    known = {channel.id for channel in channels}
     for channel_identifier in sorted(allowed_channel_identifiers(access_document)):
+        if int(channel_identifier) in known:
+            continue
         try:
             channels.append(await open_channel(client, int(channel_identifier)))
         except (discord.HTTPException, ValueError) as failure:
@@ -37,6 +44,8 @@ async def messages_missed_in(channel, ledger) -> list:
     newest_message_identifier = getattr(channel, "last_message_id", None)
     if cursor is None:
         ledger.advance_cursor(channel.id, newest_message_identifier or 0)
+        return []
+    if newest_message_identifier is not None and newest_message_identifier <= cursor:
         return []
     oldest_allowed = discord.utils.utcnow() - CATCH_UP_WINDOW
     return [
@@ -59,6 +68,8 @@ async def missed_in_channels(channels: list, ledger, report) -> list:
     return missed[-CATCH_UP_LIMIT:]
 
 
-async def missed_messages(client, access_document: dict, ledger, report) -> list:
-    channels = await channels_to_catch_up(client, access_document, report)
+async def missed_messages(
+    client, access_document: dict, ledger, report, reach: Reach = Reach()
+) -> list:
+    channels = await channels_to_catch_up(client, access_document, report, reach)
     return await missed_in_channels(channels, ledger, report)
