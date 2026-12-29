@@ -15,7 +15,7 @@ if harness == "codex":
 elif harness == "claude":
     assert arguments[arguments.index("--output-format") + 1] == "json"
     schema = json.loads(arguments[arguments.index("--json-schema") + 1])
-    assert set(schema["required"]) == {"action", "text"}
+    assert set(schema["required"]) == {"action", "text", "buttons"}
     print(
         json.dumps(
             {
