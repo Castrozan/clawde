@@ -3,13 +3,16 @@ import os
 import socket
 import sys
 
-from hub.command_parsing import parse_command
+from hub.command_parsing import USAGE, parse_command
 from hub.command_requests import build_request
 from hub.command_runner import run_command
 from hub.hub_client import send_request
 from hub.hub_errors import HubError
 from hub.remote_relay import relay_through_host
 from hub.socket_choice import HOST_VARIABLE, MACHINE_VARIABLE, choose_socket
+
+
+HELP_WORDS = (["--help"], ["-h"], ["help"])
 
 
 def run_local(argv, timeout_seconds, input_text=None):
@@ -62,6 +65,9 @@ def execute(tokens: list[str], environment: dict, stdin_text: str | None = None)
 
 def main() -> int:
     tokens = sys.argv[1:]
+    if tokens in HELP_WORDS:
+        print(USAGE)
+        return 0
     stdin_text = sys.stdin.read() if tokens[:1] == ["relay"] else None
     try:
         output = execute(tokens, dict(os.environ), stdin_text)

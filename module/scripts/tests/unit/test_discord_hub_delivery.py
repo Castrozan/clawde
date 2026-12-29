@@ -21,7 +21,7 @@ def queued():
 def test_the_text_names_bot_channel_author_ids_and_the_reply_command():
     from hub.holder_delivery import delivery_text
 
-    text = delivery_text(queued())
+    text = delivery_text(queued(), 100)
     for expected in ("alpha", "general", "lucas", "100", "77", "hello there"):
         assert expected in text
     assert 'discord reply --bot alpha 77 "your answer"' in text
@@ -30,6 +30,13 @@ def test_the_text_names_bot_channel_author_ids_and_the_reply_command():
 def test_claude_and_codex_receive_through_a2a_send():
     argv = delivery_argv(CLAUDE_HOLDER, "text")
     assert argv == ["a2a", "send", "block:one", "text"]
+
+
+def test_only_a_message_from_someone_else_warns_the_session():
+    from hub.holder_delivery import SOMEONE_ELSE_NOTICE, delivery_text
+
+    assert SOMEONE_ELSE_NOTICE not in delivery_text(queued(), 100)
+    assert SOMEONE_ELSE_NOTICE in delivery_text(queued(), 999)
 
 
 def test_opencode_receives_through_its_api():

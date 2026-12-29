@@ -42,7 +42,7 @@ class PendingDelivery:
                 delivered = await asyncio.to_thread(
                     deliver_to_holder,
                     seat.holder,
-                    delivery_text(message),
+                    delivery_text(message, self.owner_id),
                     self.local_machine,
                     self.run,
                 )

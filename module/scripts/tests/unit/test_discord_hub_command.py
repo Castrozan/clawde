@@ -27,6 +27,14 @@ def request_for(tokens, environment=None, listing=LISTING, files=None):
     return build_request(parse_command(tokens), environment or {}, runner, "chise")
 
 
+def test_help_prints_the_usage_and_succeeds(monkeypatch, capsys):
+    from hub import discord_command
+
+    monkeypatch.setattr("sys.argv", ["discord", "--help"])
+    assert discord_command.main() == 0
+    assert capsys.readouterr().out.startswith("usage: discord")
+
+
 def test_reply_joins_every_text_argument_with_a_space():
     request = request_for(["reply", "42", "one", "two", "three four"])
     assert request["text"] == "one two three four"
