@@ -1,0 +1,1 @@
+{"does":"In a call the spoken voice starts streaming within about half a second of the first sentence. A short filler clip is made once and reused, played only when an answer will take over about 1.5 seconds, never twice in a row.","paths":["module/channel-adapters/discord/scripts/voice/speech/speech_service.py","module/channel-adapters/discord/scripts/voice/speech/filler.py"]}

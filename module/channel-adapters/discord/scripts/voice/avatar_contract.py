@@ -122,6 +122,19 @@ class AvatarVoice:
     def status(self) -> str:
         return self.run_checked("status")
 
+    def people_in_call(self) -> int | None:
+        try:
+            record = json.loads(self.status())
+        except (AvatarRefused, ValueError):
+            return None
+        if not isinstance(record, dict) or record.get("joined") is not True:
+            return None
+        return sum(
+            1
+            for occupant in record.get("present", [])
+            if isinstance(occupant, dict) and not occupant.get("bot")
+        )
+
     def open_stream(self, sample_rate: int = STREAM_SAMPLE_RATE) -> subprocess.Popen:
         return self.start(
             self.command("stream", "--rate", str(sample_rate)),

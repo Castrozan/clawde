@@ -54,6 +54,9 @@ class OpenSession:
             )
         self.start_times.append(now)
 
+    def forget_thread(self, key: str):
+        self.thread_identifiers.pop(key, None)
+
     def ensure(self):
         if self.connection.is_alive():
             return

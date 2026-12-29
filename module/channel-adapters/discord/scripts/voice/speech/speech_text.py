@@ -1,0 +1,38 @@
+import re
+
+SENTENCE_END = re.compile(r"(?<=[.!?…])\s+|\n+")
+URL = re.compile(r"https?://\S+|www\.\S+")
+MARKDOWN_MARKS = re.compile(r"[*_`#>~|\[\]]+")
+EMOJI = re.compile(
+    "[\U0001f000-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff\ufe0f\u200d]"
+)
+SPACES = re.compile(r"\s+")
+SILENCE_MARKER = "[silencio]"
+
+
+def speakable(text: str) -> str:
+    if is_silence(text):
+        return SILENCE_MARKER
+    without_links = URL.sub("", text)
+    without_marks = MARKDOWN_MARKS.sub("", without_links)
+    without_emoji = EMOJI.sub("", without_marks)
+    return SPACES.sub(" ", without_emoji).strip()
+
+
+def is_silence(text: str) -> bool:
+    return text.strip().casefold() == SILENCE_MARKER
+
+
+class SentenceSplitter:
+    def __init__(self):
+        self.pending = ""
+
+    def feed(self, piece: str) -> list[str]:
+        self.pending += piece
+        parts = SENTENCE_END.split(self.pending)
+        self.pending = parts.pop()
+        return [sentence for sentence in map(speakable, parts) if sentence]
+
+    def finish(self) -> list[str]:
+        rest, self.pending = speakable(self.pending), ""
+        return [rest] if rest else []
