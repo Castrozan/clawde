@@ -28,6 +28,12 @@ from channel_turn.running_turn import RunningTurn
 from channel_turn.sandbox import TurnSandbox, load_turn_sandbox
 from message_ledger import ANSWERED, MessageLedger, UnfinishedMessage
 from missed_messages import missed_messages, open_channel
+from reply_choices import (
+    chosen_label,
+    message_choosing,
+    offered_choices,
+    view_offering,
+)
 from slash_commands import register_slash_commands
 
 LOGGED_FAILURE_CHARACTER_LIMIT = 400
@@ -182,13 +188,15 @@ class AgentBridgeClient(discord.Client):
         except discord.HTTPException as failure:
             log(self.agent_name, f"cannot mark {message.id} as failed: {failure}")
 
-    async def deliver_answer(self, message: discord.Message, reply: str) -> None:
+    async def deliver_answer(
+        self, message: discord.Message, reply: str, choices: tuple[str, ...] = ()
+    ) -> None:
         split = split_reply_into_text_and_attachments(reply, self.workspace_directory)
         for refused_path in split.refused_paths:
             log(self.agent_name, f"refused to attach {refused_path}")
         try:
             await send_reply(
-                message.channel, split, lambda note: log(self.agent_name, note)
+                message.channel, split, lambda note: log(self.agent_name, note), choices
             )
         except discord.HTTPException as failure:
             log(self.agent_name, f"cannot deliver to {message.id}: {failure}")
@@ -245,6 +253,20 @@ class AgentBridgeClient(discord.Client):
                 rescue_harness_name, rescue_command, prompt, channel_identifier
             )
         return result
+
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        label = chosen_label(interaction)
+        if label is None:
+            return
+        choice = message_choosing(interaction, label, self.user)
+        if not self.is_for_this_agent(choice):
+            await interaction.response.send_message(
+                "These buttons are not for you.", ephemeral=True
+            )
+            return
+        labels = [offered for _, offered in offered_choices(interaction.message)]
+        await interaction.response.edit_message(view=view_offering(labels, label))
+        await self.on_message(choice)
 
     async def on_message(self, message: discord.Message):
         if not self.is_for_this_agent(message):
@@ -309,7 +331,7 @@ class AgentBridgeClient(discord.Client):
                 self.ledger.finish(message.id)
                 return
             self.ledger.record_answer(message.id, result.reply)
-            await self.deliver_answer(message, result.reply)
+            await self.deliver_answer(message, result.reply, result.choices)
 
 
 def parse_arguments() -> argparse.Namespace:

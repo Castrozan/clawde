@@ -2,6 +2,7 @@ import dataclasses
 import os
 
 import discord
+from reply_choices import view_offering
 
 DISCORD_MESSAGE_CHARACTER_LIMIT = 2000
 DISCORD_ATTACHMENT_COUNT_LIMIT = 10
@@ -75,27 +76,40 @@ def split_reply_into_text_and_attachments(
     )
 
 
-async def send_leading_message(channel, leading_message, attachment_paths, report):
+async def send_leading_message(
+    channel, leading_message, attachment_paths, report, options
+):
     if not attachment_paths:
-        await channel.send(leading_message)
+        await channel.send(leading_message, **options)
         return
     try:
         await channel.send(
-            leading_message, files=[discord.File(path) for path in attachment_paths]
+            leading_message,
+            files=[discord.File(path) for path in attachment_paths],
+            **options,
         )
     except discord.HTTPException as sending_failure:
         report(
             f"discord refused {len(attachment_paths)} attachments: {sending_failure}"
         )
         if leading_message is not None:
-            await channel.send(leading_message)
+            await channel.send(leading_message, **options)
 
 
-async def send_reply(channel, split: ReplyAttachmentSplit, report) -> None:
+async def send_reply(channel, split: ReplyAttachmentSplit, report, choices=()) -> None:
     sendable_messages = split_into_sendable_messages(split.text)
     leading_message = sendable_messages[0] if sendable_messages else None
     if leading_message is None and not split.attachment_paths:
         return
-    await send_leading_message(channel, leading_message, split.attachment_paths, report)
-    for sendable_message in sendable_messages[1:]:
+    closing_options = {"view": view_offering(choices)} if choices else {}
+    await send_leading_message(
+        channel,
+        leading_message,
+        split.attachment_paths,
+        report,
+        {} if len(sendable_messages) > 1 else closing_options,
+    )
+    for sendable_message in sendable_messages[1:-1]:
         await channel.send(sendable_message)
+    if len(sendable_messages) > 1:
+        await channel.send(sendable_messages[-1], **closing_options)

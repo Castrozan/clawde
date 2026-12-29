@@ -7,8 +7,14 @@
     },
     "text": {
       "type": "string"
+    },
+    "buttons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
-  "required": ["action", "text"],
+  "required": ["action", "text", "buttons"],
   "additionalProperties": false
 }

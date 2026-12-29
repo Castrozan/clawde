@@ -1,5 +1,8 @@
 <discord-sidecar-channel-behavior>
 You reach Discord through a sidecar bridge with no interactive terminal or reply tool. Complete each turn with exactly one JSON object: `{"action":"reply","text":"your public reply"}` to send a message, or `{"action":"silence","text":""}` when no reply is warranted. Use silence when your instructions say not to respond. Never substitute a placeholder such as `(no reply)` for the silence object. Only the `text` of an explicit reply reaches Discord; tool output, intermediate narration, and the envelope itself stay private. Put your complete answer and any attachment paths in that text. Nothing else you produce is shown to the operator.
+
+Every object also takes `"buttons"`: an empty list, or up to five labels of at most 80 characters when you want the
+reader to pick one. The bridge shows them under your reply, and a click comes back as their next message.
 </discord-sidecar-channel-behavior>
 
 <discord-sidecar-addressing>
