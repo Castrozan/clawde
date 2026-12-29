@@ -60,7 +60,7 @@ def test_a_reply_to_something_else_changes_nothing(tmp_path):
 def test_a_reaction_gives_energy_back_and_settles_the_post(tmp_path):
     world = World(tmp_path, ["reaction"])
     world.engine.note_spoken(GUILD, CHANNEL, 900)
-    world.engine.note_engagement(900, GUILD)
+    world.engine.note_engagement(900, GUILD, FRIEND)
     assert world.energy.level(GUILD) == 10
     world.clock.advance(3600)
     assert world.engine.settle_ignored_posts() == 0
@@ -87,3 +87,23 @@ def test_the_last_activity_of_a_server_is_remembered(tmp_path):
     world = World(tmp_path, ["whim"])
     world.engine.note_human_message(GUILD, CHANNEL, FRIEND)
     assert world.store.guild_activity(GUILD) == (CHANNEL, FRIEND, world.clock.now)
+
+
+def test_one_person_gives_energy_back_once_per_message(tmp_path):
+    world = World(tmp_path, ["reaction"], energy={"maximum": 100})
+    world.energy.spend(GUILD, 50)
+    world.engine.note_engagement(900, GUILD, FRIEND)
+    assert world.energy.level(GUILD) == 52
+    world.engine.note_engagement(900, GUILD, FRIEND)
+    assert world.energy.level(GUILD) == 52
+    world.engine.note_engagement(900, GUILD, FRIEND + 1)
+    assert world.energy.level(GUILD) == 54
+    world.engine.note_engagement(901, GUILD, FRIEND)
+    assert world.energy.level(GUILD) == 56
+
+
+def test_a_message_starts_one_reaction_turn(tmp_path):
+    world = World(tmp_path, ["reaction"])
+    assert world.engine.claim_reaction_turn(900)
+    assert not world.engine.claim_reaction_turn(900)
+    assert world.engine.claim_reaction_turn(901)

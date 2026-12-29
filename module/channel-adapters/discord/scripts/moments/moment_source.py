@@ -40,16 +40,6 @@ def channel_label(channel) -> str:
     return getattr(channel, "name", None) or str(channel.id)
 
 
-def channel_for_a_greeting(guild):
-    system_channel = guild.system_channel
-    if system_channel is not None:
-        return system_channel
-    for channel in guild.text_channels:
-        if channel.permissions_for(guild.me).send_messages:
-            return channel
-    return None
-
-
 class MomentSource:
     def __init__(self, client, options, engine, clock, random_source):
         self.client = client
@@ -81,6 +71,19 @@ class MomentSource:
         if member is not None:
             return Person(user_identifier, display_name(member))
         return Person(user_identifier, self.names.get(user_identifier, "unknown"))
+
+    def channel_for_a_greeting(self, guild):
+        if guild.system_channel is not None:
+            return guild.system_channel
+        activity = self.engine.store.guild_activity(guild.id)
+        if activity is not None:
+            recent = self.client.get_channel(activity[0])
+            if recent is not None:
+                return recent
+        for channel in guild.text_channels:
+            if channel.permissions_for(guild.me).send_messages:
+                return channel
+        return None
 
     def register_events(self) -> None:
         for kind in self.options.moments.kinds:
@@ -196,7 +199,7 @@ class MomentSource:
     async def on_member_join(self, member) -> None:
         if member.bot or not self.engine.admits(ARRIVAL, member.guild.id):
             return
-        channel = channel_for_a_greeting(member.guild)
+        channel = self.channel_for_a_greeting(member.guild)
         if channel is None:
             return
         self.launch(
@@ -219,7 +222,7 @@ class MomentSource:
         guild = after.guild
         if not self.engine.admits(EVENT_START, guild.id):
             return
-        channel = after.channel or channel_for_a_greeting(guild)
+        channel = after.channel or self.channel_for_a_greeting(guild)
         if channel is None:
             return
         creator = after.creator
@@ -245,7 +248,9 @@ class MomentSource:
             author_identifier = await self.author_of_reacted_message(payload)
         if author_identifier != self.client.user.id:
             return
-        self.engine.note_engagement(payload.message_id, payload.guild_id)
+        self.engine.note_engagement(
+            payload.message_id, payload.guild_id, payload.user_id
+        )
         age = seconds_since_creation(payload.message_id, self.clock())
         limit = self.options.moments.reaction_maximum_age_minutes * SECONDS_PER_MINUTE
         if age > limit or not self.engine.admits(REACTION, payload.guild_id):
@@ -253,6 +258,8 @@ class MomentSource:
         guild = self.client.get_guild(payload.guild_id)
         channel = self.client.get_channel(payload.channel_id)
         if guild is None or channel is None:
+            return
+        if not self.engine.claim_reaction_turn(payload.message_id):
             return
         reactor = getattr(payload, "member", None)
         name = (

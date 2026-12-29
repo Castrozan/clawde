@@ -34,6 +34,22 @@ CREATE TABLE IF NOT EXISTS guild_activity (
     user_id INTEGER NOT NULL,
     at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reaction_turns (
+    message_id INTEGER PRIMARY KEY,
+    at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS engagements (
+    message_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    at REAL NOT NULL,
+    PRIMARY KEY (message_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS exchanges (
+    channel_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    until REAL NOT NULL,
+    PRIMARY KEY (channel_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS whims (
     guild_id INTEGER PRIMARY KEY,
     next_at REAL NOT NULL,
@@ -169,6 +185,46 @@ class MomentStore:
             row[0]
             for row in self._rows("SELECT guild_id FROM guild_activity ORDER BY 1")
         ]
+
+    def open_exchange(self, channel_id: int, user_id: int, until: float) -> None:
+        self._write(
+            "INSERT INTO exchanges (channel_id, user_id, until) VALUES (?, ?, ?)"
+            " ON CONFLICT (channel_id, user_id) DO UPDATE SET until = excluded.until",
+            (channel_id, user_id, until),
+        )
+
+    def exchange_until(self, channel_id: int, user_id: int) -> float | None:
+        row = self._row(
+            "SELECT until FROM exchanges WHERE channel_id = ? AND user_id = ?",
+            (channel_id, user_id),
+        )
+        return row[0] if row else None
+
+    def claim_reaction_turn(self, message_id: int, now: float) -> bool:
+        return (
+            self._write(
+                "INSERT OR IGNORE INTO reaction_turns (message_id, at) VALUES (?, ?)",
+                (message_id, now),
+            )
+            == 1
+        )
+
+    def claim_engagement(self, message_id: int, user_id: int, now: float) -> bool:
+        return (
+            self._write(
+                "INSERT OR IGNORE INTO engagements (message_id, user_id, at)"
+                " VALUES (?, ?, ?)",
+                (message_id, user_id, now),
+            )
+            == 1
+        )
+
+    def forget_old_reactions(self, cutoff: float) -> None:
+        self._write("DELETE FROM reaction_turns WHERE at < ?", (cutoff,))
+        self._write("DELETE FROM engagements WHERE at < ?", (cutoff,))
+
+    def forget_closed_exchanges(self, now: float) -> None:
+        self._write("DELETE FROM exchanges WHERE until < ?", (now,))
 
     def whim_plan(self, guild_id: int) -> tuple[float, str, int] | None:
         row = self._row(

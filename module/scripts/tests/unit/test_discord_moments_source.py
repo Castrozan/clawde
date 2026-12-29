@@ -7,6 +7,7 @@ from discord_moments_test_support import (
     FRIEND,
     GUILD,
     OTHER_FRIEND,
+    StubChannel,
     VOICE_CHANNEL,
     StubMember,
     World,
@@ -276,6 +277,40 @@ def test_someone_joining_the_server_starts_an_arrival_in_its_greeting_channel(tm
     assert world.kinds_started() == ["arrival"]
     assert world.client.moments[0].channel_id == CHANNEL
     assert world.client.moments[0].people[0].name == "the newcomer"
+
+
+def test_a_greeting_goes_to_the_most_recently_active_channel_without_a_system_channel(
+    tmp_path,
+):
+    world = World(tmp_path, ["arrival"])
+    quiet = StubChannel(6003, world.guild)
+    world.guild.text_channels.append(quiet)
+    world.engine.store.note_guild_activity(GUILD, 6003, FRIEND, world.clock())
+    newcomer = StubMember(8100, "the newcomer")
+    newcomer.guild = world.guild
+    world.run(world.source.on_member_join(newcomer))
+    assert world.client.moments[0].channel_id == 6003
+
+
+def test_a_greeting_without_any_activity_goes_to_the_first_writable_channel(tmp_path):
+    world = World(tmp_path, ["arrival"])
+    world.text.permissions_for = lambda _: types.SimpleNamespace(send_messages=True)
+    world.guild.me = object()
+    newcomer = StubMember(8100, "the newcomer")
+    newcomer.guild = world.guild
+    world.run(world.source.on_member_join(newcomer))
+    assert world.client.moments[0].channel_id == CHANNEL
+
+
+def test_a_second_reaction_to_the_same_message_starts_no_second_turn(tmp_path):
+    world = World(tmp_path, ["reaction"], energy={"maximum": 100})
+    world.run(world.source.on_raw_reaction_add(reaction_payload(world)))
+    world.run(
+        world.source.on_raw_reaction_add(
+            reaction_payload(world, user_id=OTHER_FRIEND + 1)
+        )
+    )
+    assert world.kinds_started() == ["reaction"]
 
 
 def test_a_bot_joining_the_server_starts_nothing(tmp_path):

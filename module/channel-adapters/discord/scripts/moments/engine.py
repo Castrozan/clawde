@@ -18,13 +18,30 @@ class MomentEngine:
             return False
         return self.energy.allows_a_moment(guild_id)
 
+    def wakes_for_an_uninvited_line(self, guild_id: int) -> bool:
+        if not self.options.moments_are_on:
+            return True
+        return self.energy.allows_a_moment(guild_id)
+
+    def note_answered(self, channel_id: int, user_id: int) -> None:
+        window = self.options.moments.exchange_minutes * SECONDS_PER_MINUTE
+        self.store.open_exchange(channel_id, user_id, self.clock() + window)
+
+    def in_exchange(self, channel_id: int, user_id: int) -> bool:
+        until = self.store.exchange_until(channel_id, user_id)
+        return until is not None and self.clock() <= until
+
     def note_spoken(self, guild_id: int, channel_id: int, message_id: int) -> None:
         self.energy.spend(guild_id, self.options.moments.energy.speak_cost)
         self.store.add_post(message_id, guild_id, channel_id, self.clock())
 
-    def note_engagement(self, message_id: int, guild_id: int) -> None:
+    def note_engagement(self, message_id: int, guild_id: int, user_id: int) -> None:
         self.store.resolve_post(message_id)
-        self.energy.gain(guild_id, self.options.moments.energy.reply_gain)
+        if self.store.claim_engagement(message_id, user_id, self.clock()):
+            self.energy.gain(guild_id, self.options.moments.energy.reply_gain)
+
+    def claim_reaction_turn(self, message_id: int) -> bool:
+        return self.store.claim_reaction_turn(message_id, self.clock())
 
     def note_reply_to_post(self, message_id: int) -> bool:
         guild_id = self.store.resolve_post(message_id)
@@ -42,6 +59,8 @@ class MomentEngine:
             self.store.resolve_post(message_id)
             self.energy.spend(guild_id, energy_options.ignored_cost)
         self.store.forget_old_posts(now - POST_RETENTION_SECONDS)
+        self.store.forget_closed_exchanges(now)
+        self.store.forget_old_reactions(now - POST_RETENTION_SECONDS)
         return len(ignored)
 
     def note_human_message(self, guild_id: int, channel_id: int, user_id: int) -> bool:
