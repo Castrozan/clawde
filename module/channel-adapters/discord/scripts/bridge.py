@@ -125,7 +125,6 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             self.recent_messages,
             {agent_name: self},
             lambda bot: None,
-            voice_calls=self.voice_calls_from(voice_options_path),
         )
         self.hub_server = None
         self.harness_record_guard = threading.Lock()
@@ -135,6 +134,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         self.unfinished_at_start = self.ledger.unfinished_messages()
         self.bridge_options = bridge_options
         self.start_moments(state_directory)
+        self.hub_operations.voice_calls = self.voice_calls_from(voice_options_path)
 
     def start_moments(self, state_directory: str) -> None:
         if not self.bridge_options.mute_is_available:
@@ -166,7 +166,16 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             self.sandbox,
             lambda channel_id: self.get_channel(channel_id).guild.id,
             lambda message: log(self.agent_name, message),
+            self.mute,
+            self.moment_engine,
+            self.post_to_voice_chat,
         )
+
+    def post_to_voice_chat(self, channel_id: int, text: str) -> None:
+        future = asyncio.run_coroutine_threadsafe(
+            self.get_channel(channel_id).send(text), self.loop
+        )
+        future.result(timeout=30)
 
     async def serve_hub_socket(self) -> None:
         async def handle(request: dict) -> dict:

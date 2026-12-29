@@ -17,9 +17,7 @@ def cut_off_sentence(spoken: str) -> str:
     return f'You were cut off after saying: "{spoken}"'
 
 
-def call_prompt(
-    reason: str, pending: list[HeardLine], cut_off: str | None
-) -> str:
+def call_prompt(reason: str, pending: list[HeardLine], cut_off: str | None) -> str:
     lines = ["[voice call]"]
     if cut_off:
         lines.append(cut_off)
@@ -40,4 +38,10 @@ SUMMARY_PROMPT = (
     "[voice call ended] Summarise the call in at most three short lines, in the "
     "language it was held in, for your own memory: what was talked about, what "
     "was promised, and the mood. Plain text only."
+)
+
+CANNOT_HEAR_PROMPT = (
+    "[voice call] Your hearing has failed: nobody's speech cannot be transcribed "
+    "right now. Say so once, in one short sentence in your own voice, to be "
+    "written in the call's text chat. Do not claim to have heard anything."
 )

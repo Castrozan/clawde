@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from voice.answer_decision import (
     DecisionOptions,
     HeardLine,
@@ -182,36 +183,57 @@ def test_without_the_moments_nothing_unprompted_is_said():
     assert not decide_on_quiet(OPTIONS, gate, memory_with_a_chat(10), 5, 3, 20).answer
 
 
-def test_the_moments_gate_asks_mute_energy_and_engine():
+def test_the_moments_gate_asks_mute_and_energy_and_spends_it():
     class Mute:
+        def __init__(self):
+            self.muted = False
+
         def silences(self, author_identifier):
             return author_identifier == FRIEND
 
-    class Engine:
-        def __init__(self):
-            self.admitted = []
-            self.noted = []
-
-        def admits(self, kind, guild_id):
-            self.admitted.append((kind, guild_id))
-            return True
-
-        def note_spoken(self, guild_id, channel_id, message_id):
-            self.noted.append((guild_id, channel_id, message_id))
+        def is_muted(self):
+            return self.muted
 
     class Energy:
         def __init__(self):
             self.gained = []
+            self.spent = []
+            self.allows = True
+
+        def allows_a_moment(self, guild_id):
+            return self.allows
 
         def gain(self, guild_id, amount):
             self.gained.append((guild_id, amount))
 
-    engine, energy = Engine(), Energy()
-    gate = MomentsRoomGate(engine, Mute(), energy, 0.5)
+        def spend(self, guild_id, amount):
+            self.spent.append((guild_id, amount))
+
+    class Engine:
+        def __init__(self, energy):
+            self.energy = energy
+            self.options = SimpleNamespace(
+                moments=SimpleNamespace(energy=SimpleNamespace(speak_cost=2))
+            )
+
+    mute, energy = Mute(), Energy()
+    gate = MomentsRoomGate(mute, Engine(energy), 0.5)
     assert gate.silenced_for(FRIEND) and not gate.silenced_for(OWNER)
     assert gate.admits_an_unprompted_line(5)
     gate.note_named_answer(5)
     gate.note_spoken(5, 6, 1)
-    assert engine.admitted == [("voice_quip", 5)]
     assert energy.gained == [(5, 0.5)]
-    assert engine.noted[0][:2] == (5, 6)
+    assert energy.spent == [(5, 2)]
+    energy.allows = False
+    assert not gate.admits_an_unprompted_line(5)
+    energy.allows = True
+    mute.muted = True
+    assert not gate.admits_an_unprompted_line(5)
+
+
+def test_the_moments_gate_without_moments_stays_silent_and_unmuting():
+    gate = MomentsRoomGate(None, None, 0.5)
+    assert not gate.silenced_for(FRIEND)
+    assert not gate.admits_an_unprompted_line(5)
+    gate.note_named_answer(5)
+    gate.note_spoken(5, 6, 1)

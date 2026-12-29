@@ -1,0 +1,1 @@
+{"does":"When the avatar says it cannot hear the people in a call, the character says so once in the call's text chat, in its own voice, and never answers as if it had heard.","paths":["module/channel-adapters/discord/scripts/voice/call/call_loop.py","module/channel-adapters/discord/scripts/voice/avatar_contract.py"]}

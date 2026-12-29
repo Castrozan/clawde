@@ -9,6 +9,8 @@ SPEECH_STARTED = "speech_started"
 UTTERANCE = "utterance"
 JOINED = "joined"
 LEFT = "left"
+BOT_LEFT = "bot_left"
+CANNOT_HEAR = "cannot_hear"
 COMMAND_TIMEOUT_SECONDS = 30
 STREAM_SAMPLE_RATE = 24000
 
@@ -38,7 +40,17 @@ class Left:
     pass
 
 
-HeardEvent = SpeechStarted | Utterance | Joined | Left
+@dataclass(frozen=True)
+class BotLeft:
+    pass
+
+
+@dataclass(frozen=True)
+class CannotHear:
+    reason: str
+
+
+HeardEvent = SpeechStarted | Utterance | Joined | Left | BotLeft | CannotHear
 
 
 class AvatarRefused(Exception):
@@ -61,6 +73,10 @@ def parse_heard_line(line: str) -> HeardEvent | None:
         return Joined()
     if kind == LEFT:
         return Left()
+    if kind == BOT_LEFT:
+        return BotLeft()
+    if kind == CANNOT_HEAR:
+        return CannotHear(str(record.get("reason") or ""))
     return None
 
 

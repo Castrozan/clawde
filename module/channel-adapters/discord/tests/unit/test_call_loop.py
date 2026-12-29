@@ -1,7 +1,7 @@
 import threading
 import time
 
-from voice.avatar_contract import Joined, SpeechStarted
+from voice.avatar_contract import BotLeft, CannotHear, Joined, SpeechStarted
 from voice.speech.filler import FillerClips, write_wave
 from voice_test_support import (
     PCM_PIECE,
@@ -246,6 +246,25 @@ def test_the_loop_stops_when_the_hearing_ends():
 
     threading.Thread(target=run, daemon=True).start()
     assert finished.wait(WAIT_SECONDS)
+    assert rig.loop.stopped.is_set()
+
+
+def test_a_deaf_avatar_is_admitted_once_in_the_text_chat():
+    rig = CallRig(session=FakeSession(reply_pieces=["Não estou ouvindo vocês."]))
+    rig.run([CannotHear("no transcription"), CannotHear("no transcription")])
+    deadline = time.monotonic() + WAIT_SECONDS
+    while not rig.posted and time.monotonic() < deadline:
+        time.sleep(0.005)
+    time.sleep(0.05)
+    assert rig.posted == [(6, "Não estou ouvindo vocês.")]
+    assert len(rig.session.prompts) == 1
+    assert "cannot be transcribed" in rig.session.prompts[0]
+    assert rig.speech.spoken == []
+
+
+def test_the_loop_ends_when_the_bot_is_gone():
+    rig = CallRig()
+    rig.run([BotLeft(), Joined()])
     assert rig.loop.stopped.is_set()
 
 

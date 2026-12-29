@@ -40,6 +40,7 @@ class VoiceRuntime:
         filler_directory: str,
         guild_of,
         log,
+        post_to_chat=None,
         clock=time.monotonic,
         random_source=random,
     ):
@@ -52,6 +53,7 @@ class VoiceRuntime:
         self.workspace_directory = workspace_directory
         self.guild_of = guild_of
         self.log = log
+        self.post_to_chat = post_to_chat
         self.clock = clock
         self.filler = (
             FillerClips(
@@ -111,6 +113,7 @@ class VoiceRuntime:
             people_present=lambda: self.count_people(call),
             quiet_poll_seconds=options.quiet_poll_seconds,
             presence_poll_seconds=options.presence_poll_seconds,
+            post_to_chat=self.post_to_chat,
         )
 
     def warm_up(self) -> None:

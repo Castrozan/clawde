@@ -9,10 +9,20 @@ from voice.answer_decision import (
     decide_on_line,
     decide_on_quiet,
 )
-from voice.avatar_contract import HeardEvent, Joined, Left, SpeechStarted, Utterance
+from voice.avatar_contract import (
+    BotLeft,
+    CannotHear,
+    HeardEvent,
+    Joined,
+    Left,
+    SpeechStarted,
+    Utterance,
+)
 from voice.call.answer_run import AnswerParts, AnswerRun
-from voice.call.call_prompt import call_prompt, cut_off_sentence
+from voice.call.call_prompt import CANNOT_HEAR_PROMPT, call_prompt, cut_off_sentence
+from channel_turn.open_session_types import OpenSessionFailure
 from voice.room_gate import RoomGate
+from voice.speech.speech_text import is_silence
 
 
 @dataclass
@@ -26,6 +36,7 @@ class LoopParts:
     people_present: object
     quiet_poll_seconds: float
     presence_poll_seconds: float
+    post_to_chat: object = None
 
 
 class CallLoop:
@@ -40,6 +51,7 @@ class CallLoop:
         self.cut_off_note: str | None = None
         self.line_number = 0
         self.lines_heard = 0
+        self.said_it_cannot_hear = False
         self.people = 0
         self.people_checked_at = float("-inf")
 
@@ -56,6 +68,10 @@ class CallLoop:
     def handle(self, event: HeardEvent) -> None:
         if isinstance(event, SpeechStarted):
             self.cut_in()
+        elif isinstance(event, BotLeft):
+            self.stopped.set()
+        elif isinstance(event, CannotHear):
+            self.admit_the_deafness(event)
         elif isinstance(event, (Joined, Left)):
             self.people_checked_at = float("-inf")
         elif isinstance(event, Utterance) and not event.is_bot and event.text.strip():
@@ -75,6 +91,29 @@ class CallLoop:
             self.log(f"heard a line: answer={decision.answer} reason={decision.reason}")
             if decision.answer:
                 self.begin_answer(decision.reason, line)
+
+    def admit_the_deafness(self, event: CannotHear) -> None:
+        with self.lock:
+            if self.said_it_cannot_hear:
+                return
+            self.said_it_cannot_hear = True
+        self.log(f"the avatar cannot hear: {event.reason}")
+        threading.Thread(target=self.tell_the_chat_it_cannot_hear, daemon=True).start()
+
+    def tell_the_chat_it_cannot_hear(self) -> None:
+        if self.parts.post_to_chat is None:
+            return
+        answer = self.parts.answer
+        try:
+            result = answer.session.run_turn(
+                answer.thread_key, CANNOT_HEAR_PROMPT, answer.effort
+            )
+        except OpenSessionFailure as failure:
+            self.log(f"could not say it cannot hear: {failure}")
+            return
+        text = result.text.strip()
+        if text and not is_silence(text):
+            self.parts.post_to_chat(self.parts.channel_id, text)
 
     def watch_the_quiet(self) -> None:
         while not self.stopped.wait(self.parts.quiet_poll_seconds):

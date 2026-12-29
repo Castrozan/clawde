@@ -7,6 +7,8 @@ from hub.command_runner import CommandResult
 from voice.avatar_contract import (
     AvatarRefused,
     AvatarVoice,
+    BotLeft,
+    CannotHear,
     Joined,
     Left,
     SpeechStarted,
@@ -46,6 +48,9 @@ def test_the_other_events_are_recognised():
     assert parse_heard_line('{"event":"speech_started","user":7}') == SpeechStarted(7)
     assert parse_heard_line('{"event":"joined"}') == Joined()
     assert parse_heard_line('{"event":"left"}') == Left()
+    assert parse_heard_line('{"event":"bot_left","bot":"golden"}') == BotLeft()
+    line = '{"event":"cannot_hear","user":"7","name":"friend","reason":"no hex"}'
+    assert parse_heard_line(line) == CannotHear("no hex")
 
 
 @pytest.mark.parametrize(

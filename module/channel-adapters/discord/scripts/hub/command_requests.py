@@ -57,7 +57,9 @@ VOICE_ACTIONS = ("join", "say", "play", *VOICE_ACTIONS_WITHOUT_ARGUMENTS)
 def voice_request(words: list[str]) -> dict:
     action, arguments = words[0], words[1:]
     if action not in VOICE_ACTIONS:
-        raise HubError(f"unknown voice action {action!r}, use {', '.join(VOICE_ACTIONS)}")
+        raise HubError(
+            f"unknown voice action {action!r}, use {', '.join(VOICE_ACTIONS)}"
+        )
     if action in VOICE_ACTIONS_WITHOUT_ARGUMENTS:
         if arguments:
             raise HubError(f"voice {action} takes no arguments")

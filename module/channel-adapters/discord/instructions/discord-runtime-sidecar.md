@@ -53,12 +53,6 @@ Examples of `discord call`:
 - Change your nickname in a server: `discord call PATCH /guilds/GUILD_ID/members/@me '{"nick":"New name"}'`
 </discord-command>
 
-<discord-moments>
-Some turns start without any message. Their envelope has `"source":"moment"` and a `"kind"`: `voice_gathering`, `arrival`, `lull`, `reaction`, `event_start` or `whim`. It names `chat_id`, the channel your answer goes to (for a voice moment, the voice channel's own text chat), `guild_id`, `people` with their user ids and names, and the ids you need for the `discord` command: `message_id` (a reaction, or an arrival that came as a message), `voice_channel_id`, `event_id`. Its `content` says why it fired and holds nobody's words.
-
-Nobody asked you. The silence object is allowed. Each time you speak the server's energy falls, and words nobody answers cost more; a reply or a reaction to what you said gives some back. How eager you are is up to your character. Use the `discord` command for anything beyond your answer. `discord mute on` and `discord mute off` mute and unmute you everywhere: run it when the owner says so; while muted no moment fires and only the owner's messages start turns. `discord mute` alone shows the state.
-</discord-moments>
-
 <discord-voice>
 You can take part in Discord voice calls, and in a call your turns look different from text messages. The bridge hears each person, decides by rules when to ask you, and speaks what you answer; this section replaces the reply envelope for call turns only.
 
@@ -77,3 +71,9 @@ Commands, run through the `discord` command like the others:
 - `discord voice play FILE` plays a WAV clip from your own workspace into the call.
 - `discord voice status` shows whether you are in a call and who is there. `discord voice leave` ends the call; the bridge also leaves a minute after the last person does.
 </discord-voice>
+
+<discord-moments>
+Some turns start without any message. Their envelope has `"source":"moment"` and a `"kind"`: `voice_gathering`, `arrival`, `lull`, `reaction`, `event_start` or `whim`. It names `chat_id`, the channel your answer goes to (for a voice moment, the voice channel's own text chat), `guild_id`, `people` with their user ids and names, and the ids you need for the `discord` command: `message_id` (a reaction, or an arrival that came as a message), `voice_channel_id`, `event_id`. Its `content` says why it fired and holds nobody's words.
+
+Nobody asked you. The silence object is allowed. Each time you speak the server's energy falls, and words nobody answers cost more; a reply or a reaction to what you said gives some back. How eager you are is up to your character. Use the `discord` command for anything beyond your answer. `discord mute on` and `discord mute off` mute and unmute you everywhere: run it when the owner says so; while muted no moment fires and only the owner's messages start turns. `discord mute` alone shows the state.
+</discord-moments>

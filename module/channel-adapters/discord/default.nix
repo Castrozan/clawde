@@ -34,7 +34,8 @@ let
 
   voiceSupport = import ./voice.nix {
     inherit lib pkgs secretsDirectory;
-    agentInstructionsFile = (import ../../lib/runtime-locations.nix { inherit homeDir; }).agentInstructionsFile;
+    agentInstructionsFile =
+      (import ../../lib/runtime-locations.nix { inherit homeDir; }).agentInstructionsFile;
     getHarnessFor = agent: cfg.harnesses.${agent.harness} or null;
   };
 
@@ -201,6 +202,7 @@ in
                   recoveryPerHour = momentNumberOption 1 "Energy recovered every hour, up to the maximum.";
                   ignoredAfterMinutes = momentNumberOption 30 "Minutes after which an unanswered moment message counts as ignored.";
                 };
+              };
               voice = lib.mkOption {
                 type = lib.types.submodule { options = import ./voice-options.nix { inherit lib; }; };
                 default = { };
@@ -224,27 +226,27 @@ in
   };
 
   config = {
-assertions = lib.concatLists [
-    (lib.mapAttrsToList (name: agent: {
-      assertion =
-        agent.channel.discord.ownerId != null
-        || (
-          agent.channel.discord.moments.kinds == [ ]
-          && !agent.channel.discord.reach.allChannels
-          && !agent.channel.discord.reach.directMessagesFromAnyone
-        );
-      message = "clawde.agents.${name}.channel.discord.ownerId must be set when moments or reach are enabled, because the mute needs an owner.";
-    }) agentsUsingDiscord)
-(
-lib.mapAttrsToList (
-        name: agent:
-        voiceSupport.voiceAssertionsFor {
-          inherit name agent;
-          transport = discordTransportForAgent agent;
-        }
-      ) agentsUsingDiscord
-)
-] ;
+    assertions = lib.concatLists [
+      (lib.mapAttrsToList (name: agent: {
+        assertion =
+          agent.channel.discord.ownerId != null
+          || (
+            agent.channel.discord.moments.kinds == [ ]
+            && !agent.channel.discord.reach.allChannels
+            && !agent.channel.discord.reach.directMessagesFromAnyone
+          );
+        message = "clawde.agents.${name}.channel.discord.ownerId must be set when moments or reach are enabled, because the mute needs an owner.";
+      }) agentsUsingDiscord)
+      (lib.concatLists (
+        lib.mapAttrsToList (
+          name: agent:
+          voiceSupport.voiceAssertionsFor {
+            inherit name agent;
+            transport = discordTransportForAgent agent;
+          }
+        ) agentsUsingDiscord
+      ))
+    ];
 
     clawde.channelAdapters.discord = {
       instructions = discordAdapterInstructions;
@@ -252,7 +254,9 @@ lib.mapAttrsToList (
       instructionsFor =
         agent:
         if discordTransportForAgent agent == "sidecar" then
-voiceSupport.withVoiceSection agent.channel.discord.voice.enable (discordSidecarInstructionsFor agent)
+          voiceSupport.withVoiceSection agent.channel.discord.voice.enable (
+            discordSidecarInstructionsFor agent
+          )
         else
           discordAdapterInstructions;
 

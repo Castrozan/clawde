@@ -92,7 +92,8 @@ class FakeSession:
         for index, piece in enumerate(self.reply_pieces):
             if self.interrupted.is_set():
                 return OpenTurnResult("", "interrupted")
-            on_text(piece)
+            if on_text is not None:
+                on_text(piece)
             if index == 0 and self.hold_after_first_piece:
                 self.interrupted.wait(WAIT_SECONDS)
         return OpenTurnResult("".join(self.reply_pieces), "completed")
@@ -148,6 +149,7 @@ class CallRig:
         self.speech = FakeSpeech()
         self.notes = FakeNotes()
         self.logs = []
+        self.posted = []
         parts = AnswerParts(
             session=self.session,
             thread_key="call",
@@ -171,6 +173,7 @@ class CallRig:
                 people_present=lambda: people,
                 quiet_poll_seconds=0.01,
                 presence_poll_seconds=0.0,
+                post_to_chat=lambda channel, text: self.posted.append((channel, text)),
             )
         )
 

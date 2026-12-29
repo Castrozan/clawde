@@ -134,7 +134,9 @@ class GeminiSpeech:
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
                 "speechConfig": {
-                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": self.voice_name}}
+                    "voiceConfig": {
+                        "prebuiltVoiceConfig": {"voiceName": self.voice_name}
+                    }
                 },
             },
         }
