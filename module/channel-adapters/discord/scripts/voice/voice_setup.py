@@ -19,7 +19,7 @@ class VoiceSetupInvalid(Exception):
 def open_session_for(
     options, launch_config_path, workspace_directory, state_directory, sandbox
 ):
-    command, _harness = resolve_open_session_command(launch_config_path)
+    _harness, command = resolve_open_session_command(launch_config_path)
     if command is None:
         raise VoiceSetupInvalid("the active harness has no open session command")
     scratch_directory = os.path.join(state_directory, "voice-scratch")
