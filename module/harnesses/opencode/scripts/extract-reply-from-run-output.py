@@ -1,6 +1,14 @@
 import json
+import os
 import sys
 from collections.abc import Iterable
+
+
+def record_session(event: dict) -> None:
+    session_file = os.environ.get("CLAWDE_CHANNEL_SESSION_FILE")
+    if session_file and event.get("sessionID"):
+        with open(session_file, "w") as recorded_session:
+            recorded_session.write(event["sessionID"])
 
 
 def extract_assistant_reply(output_lines: Iterable[str]) -> str:
@@ -13,6 +21,7 @@ def extract_assistant_reply(output_lines: Iterable[str]) -> str:
         event = json.loads(line)
         if not isinstance(event, dict):
             raise ValueError("OpenCode emitted an invalid turn event")
+        record_session(event)
         event_type = event.get("type")
         if event_type == "error":
             raise ValueError(

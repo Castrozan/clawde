@@ -11,9 +11,20 @@ def is_operator(access_document: dict, user_identifier: int) -> bool:
 
 def register_slash_commands(client) -> app_commands.CommandTree:
     actions = {
-        "stop": ("Stop the reply being written now", client.stop_current_turn),
-        "new": ("Start a fresh conversation", client.start_new_conversation),
-        "status": ("Show what this agent is doing", client.describe_status),
+        "stop": (
+            "Stop the reply being written now",
+            lambda _: client.stop_current_turn(),
+        ),
+        "new": (
+            "Start a fresh conversation",
+            lambda interaction: client.start_new_conversation(
+                str(interaction.channel_id)
+            ),
+        ),
+        "status": (
+            "Show what this agent is doing",
+            lambda _: client.describe_status(),
+        ),
     }
     tree = app_commands.CommandTree(client)
     for name, (description, action) in actions.items():
@@ -31,7 +42,7 @@ def operator_command(client, action):
     async def respond(interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
         permitted = is_operator(client.access_document_reader(), interaction.user.id)
-        answer = await action() if permitted else REFUSAL
+        answer = await action(interaction) if permitted else REFUSAL
         await interaction.followup.send(answer, ephemeral=True)
 
     return respond

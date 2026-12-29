@@ -111,3 +111,15 @@ def test_without_daily_rotation_a_stale_date_does_not_reset_the_session(tmp_path
     )
     continuation, _ = next_reply.reply.split("|")
     assert continuation == "1"
+
+
+def test_a_conversation_the_harness_named_is_resumed_by_that_name(tmp_path):
+    state_directory = str(tmp_path / "state")
+    command = (
+        'printf \'{"action":"reply","text":"%s"}\' "$CLAWDE_CHANNEL_SESSION_IDENTIFIER"'
+        ' > "$CLAWDE_CHANNEL_REPLY_FILE"; printf named > "$CLAWDE_CHANNEL_SESSION_FILE"'
+    )
+    first = harness_turn.run_one_turn(command, str(tmp_path), state_directory, "hello")
+    second = harness_turn.run_one_turn(command, str(tmp_path), state_directory, "again")
+    assert first.reply != "named"
+    assert second.reply == "named"

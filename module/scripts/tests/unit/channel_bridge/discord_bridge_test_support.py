@@ -108,6 +108,7 @@ def build_client(tmp_path, one_shot_turn_command):
     client.state_directory = str(state_directory)
     client.daily_session_rotation = False
     client.sandbox = None
+    client.conversation_per_channel = False
     client.access_document_reader = lambda: {
         "groups": {"640612380338028606": {"requireMention": False, "allowFrom": []}}
     }

@@ -63,7 +63,9 @@ def test_a_sandboxed_turn_sees_no_secret_from_the_environment():
 
 def test_no_turn_ever_inherits_the_bot_token(monkeypatch):
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "secret")
-    environment = execution.build_turn_environment("hi", "/reply", False, "id", "1")
+    environment = execution.build_turn_environment(
+        "hi", "/reply", "/session", False, "id", "1"
+    )
     assert "DISCORD_BOT_TOKEN" not in environment
 
 

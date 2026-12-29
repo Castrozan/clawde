@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   cfg,
   codexHomeRelativeToHome,
   codexHomeDirectory,
@@ -50,10 +51,12 @@
       inherit (cfg.harnesses.codex) binaryInvocation;
       codexHomeAssignment = "CODEX_HOME=${lib.escapeShellArg (channelBridgeHomeDirectory name)}";
       developerInstructionsFlag = "-c developer_instructions=\"$(cat ${instructionsFile})\"";
-      resumeSubcommand = "\${CLAWDE_CHANNEL_SESSION_CONTINUATION:+resume --last}";
+      resumeSubcommand = "\${CLAWDE_CHANNEL_SESSION_CONTINUATION:+resume}";
+      resumedSession = "\${CLAWDE_CHANNEL_SESSION_CONTINUATION:+\"$CLAWDE_CHANNEL_SESSION_IDENTIFIER\"}";
+      extractSession = "${pkgs.python312}/bin/python3 ${./scripts/extract-session-from-run-output.py}";
       codexReplySchema = ../../lib/channel-reply-schema.json;
     in
-    "${unshadowedBinaryPathAssignment} ${codexHomeAssignment} ${binaryInvocation} exec ${resumeSubcommand} --dangerously-bypass-approvals-and-sandbox --output-schema ${lib.escapeShellArg (builtins.toString codexReplySchema)} --output-last-message \"$CLAWDE_CHANNEL_REPLY_FILE\" ${developerInstructionsFlag} \"$CLAWDE_CHANNEL_PROMPT\"";
+    "${unshadowedBinaryPathAssignment} ${codexHomeAssignment} ${binaryInvocation} exec ${resumeSubcommand} --json --dangerously-bypass-approvals-and-sandbox --output-schema ${lib.escapeShellArg (builtins.toString codexReplySchema)} --output-last-message \"$CLAWDE_CHANNEL_REPLY_FILE\" ${developerInstructionsFlag} ${resumedSession} \"$CLAWDE_CHANNEL_PROMPT\" | ${extractSession} > \"$CLAWDE_CHANNEL_SESSION_FILE\"";
 
   workspaceFilesFor =
     {

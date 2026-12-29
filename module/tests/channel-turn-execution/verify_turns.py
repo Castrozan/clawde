@@ -5,6 +5,9 @@ import tempfile
 from pathlib import Path
 
 from channel_turn.execution import run_one_turn
+from channel_turn.session import read_channel_session_identifier
+
+NAMED_BY_THE_HARNESS = {"codex": "codex-session", "opencode": "opencode-session"}
 
 commands = json.loads(Path(sys.argv[1]).read_text())["harness_one_shot_turn_commands"]
 with tempfile.TemporaryDirectory() as directory:
@@ -24,6 +27,10 @@ with tempfile.TemporaryDirectory() as directory:
             )
             assert result.succeeded, (harness, result)
             assert result.reply == expected, (harness, result)
+            conversation = read_channel_session_identifier(
+                str(Path(directory) / harness)
+            )
+            assert conversation == NAMED_BY_THE_HARNESS.get(harness, conversation)
         os.environ["FIXTURE_REPLY"] = json.dumps(
             {"action": "reply", "text": "incomplete text"}
         )

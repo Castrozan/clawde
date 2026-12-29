@@ -17,6 +17,7 @@ BOT_TOKEN_ENVIRONMENT_VARIABLE = "DISCORD_BOT_TOKEN"
 def build_turn_environment(
     prompt: str,
     reply_file_path: str,
+    session_file_path: str,
     resuming: bool,
     session_identifier: str,
     channel_identifier: str,
@@ -31,6 +32,7 @@ def build_turn_environment(
         CHANNEL_IDENTIFIER_ENVIRONMENT_VARIABLE: channel_identifier,
         "CLAWDE_CHANNEL_PROMPT": prompt,
         "CLAWDE_CHANNEL_REPLY_FILE": reply_file_path,
+        "CLAWDE_CHANNEL_SESSION_FILE": session_file_path,
         "CLAWDE_CHANNEL_SESSION_CONTINUATION": "1" if resuming else "",
         "CLAWDE_CHANNEL_SESSION_IDENTIFIER": session_identifier,
     }
@@ -60,9 +62,15 @@ def run_one_turn(
         )
     with tempfile.TemporaryDirectory() as reply_directory:
         reply_file_path = os.path.join(reply_directory, "reply.txt")
+        session_file_path = os.path.join(reply_directory, "session.txt")
         command = ["bash", "-o", "pipefail", "-c", one_shot_turn_command]
         environment = build_turn_environment(
-            prompt, reply_file_path, resuming, session_identifier, channel_identifier
+            prompt,
+            reply_file_path,
+            session_file_path,
+            resuming,
+            session_identifier,
+            channel_identifier,
         )
         if sandbox is not None:
             command = [*sandbox.command_prefix(reply_directory), *command]
@@ -95,6 +103,9 @@ def run_one_turn(
             return ChannelTurnResult(
                 failure=f"one-shot turn did not publish a readable reply result: {error}"
             )
+        named_by_the_harness = session.read_identifier(session_file_path)
+    if named_by_the_harness is not None:
+        session.write_channel_session_identifier(state_directory, named_by_the_harness)
     session.remember_that_a_turn_completed(state_directory)
     session.write_channel_session_last_turn_date(
         state_directory, time.strftime("%Y-%m-%d")

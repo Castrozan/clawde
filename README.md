@@ -129,6 +129,21 @@ that ran out of time is not repeated, because it may already have acted.
 and during a turn they reach only the channel of the message being answered, so nobody can
 use the agent to read a channel they are not in.
 
+The bridge records every message before it answers. After a restart, a crash or a lost connection it finishes what was
+interrupted and answers what it missed: up to 12 hours back, 20 messages per channel and 30 in all.
+
+`channel.discord.conversation` decides what one conversation covers. `"agent"`, the default, keeps a single one across
+every channel and direct message, so an instruction given in one place holds everywhere. `"channel"` gives each
+channel, thread and direct message its own.
+
+The people in `allowFrom` get three slash commands: `/stop` ends the reply being written, `/new` starts a fresh
+conversation and `/status` shows what the agent is doing. A reply can also carry up to five buttons, and a click reaches
+the agent as a message from whoever clicked.
+
+On Linux, `channel.discord.sandbox.enable` runs each reply in a sandbox that sees only the agent's workspace, its
+harness's own files and `sandbox.readOnlyPaths`. It reaches the internet but no private address, and of this machine's
+services only the ports in `sandbox.reachableLoopbackPorts`. Turn it on for any agent that strangers can talk to.
+
 While the pane is absent, A2A peers cannot reach the agent: pane-backed A2A serves live
 windows only and reports the agent unavailable rather than waking it. A later increment
 may wake an on-demand pane for A2A, but Discord delivery never depends on that pane.

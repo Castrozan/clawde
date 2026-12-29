@@ -75,6 +75,7 @@ let
   codexBuilders = import ./builders.nix {
     inherit
       lib
+      pkgs
       cfg
       codexHomeRelativeToHome
       codexHomeDirectory

@@ -10,6 +10,9 @@ failure = os.environ.get("FIXTURE_FAILURE") == "1"
 
 if harness == "codex":
     assert "--output-schema" in arguments
+    assert "--json" in arguments
+    assert "resume" not in arguments or "codex-session" in arguments
+    print(json.dumps({"type": "thread.started", "thread_id": "codex-session"}))
     output_path = arguments[arguments.index("--output-last-message") + 1]
     Path(output_path).write_text(reply)
 elif harness == "claude":
@@ -29,8 +32,10 @@ elif harness == "claude":
     )
 elif harness == "opencode":
     assert arguments[arguments.index("--format") + 1] == "json"
+    if "--session" in arguments:
+        assert arguments[arguments.index("--session") + 1] == "opencode-session"
     events = [
-        {"type": "step_start", "part": {}},
+        {"type": "step_start", "sessionID": "opencode-session", "part": {}},
         {"type": "text", "part": {"id": "final", "text": reply}},
         {"type": "step_finish", "part": {"reason": "stop"}},
     ]

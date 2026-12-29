@@ -54,6 +54,7 @@ class AgentBridgeClient(discord.Client):
         daily_session_rotation: bool,
         access_document_reader,
         sandbox: TurnSandbox | None = None,
+        conversation_per_channel: bool = False,
     ):
         intents = discord.Intents.default()
         intents.message_content = True
@@ -70,6 +71,7 @@ class AgentBridgeClient(discord.Client):
         self.daily_session_rotation = daily_session_rotation
         self.access_document_reader = access_document_reader
         self.sandbox = sandbox
+        self.conversation_per_channel = conversation_per_channel
         self.turn_lock = asyncio.Lock()
         self.running_turn = RunningTurn()
         self.slash_commands = register_slash_commands(self)
@@ -88,13 +90,20 @@ class AgentBridgeClient(discord.Client):
             return "Stopped the current reply."
         return "Nothing is running."
 
-    async def start_new_conversation(self) -> str:
+    def conversation_directory(self, harness_name: str, channel_identifier: str) -> str:
+        return session.conversation_directory(
+            self.state_directory,
+            harness_name,
+            channel_identifier if self.conversation_per_channel else "",
+        )
+
+    async def start_new_conversation(self, channel_identifier: str) -> str:
         sessions_directory = os.path.join(self.state_directory, "sessions")
         async with self.turn_lock:
             if os.path.isdir(sessions_directory):
                 for harness_name in os.listdir(sessions_directory):
                     session.forget_the_channel_session(
-                        os.path.join(sessions_directory, harness_name)
+                        self.conversation_directory(harness_name, channel_identifier)
                     )
         return "Started a fresh conversation."
 
@@ -210,7 +219,7 @@ class AgentBridgeClient(discord.Client):
         result = run_one_turn(
             one_shot_turn_command,
             self.workspace_directory,
-            os.path.join(self.state_directory, "sessions", harness_name),
+            self.conversation_directory(harness_name, channel_identifier),
             prompt,
             self.daily_session_rotation,
             channel_identifier,
@@ -349,6 +358,12 @@ def parse_arguments() -> argparse.Namespace:
         "from an earlier local date.",
     )
     parser.add_argument(
+        "--conversation-per-channel",
+        action="store_true",
+        help="Give each channel, thread and direct message its own conversation. "
+        "Without it one conversation covers them all.",
+    )
+    parser.add_argument(
         "--sandbox-specification",
         help="JSON file naming the only files a turn may see. Without it a turn "
         "has the full access of the user running the bridge.",
@@ -372,6 +387,7 @@ def main() -> None:
         arguments.daily_session_rotation,
         lambda: load_access_document(arguments.state_directory),
         load_turn_sandbox(arguments.sandbox_specification),
+        arguments.conversation_per_channel,
     ).run(bot_token, log_handler=None)
 
 

@@ -114,6 +114,14 @@ in
                   description = "Absolute paths a sandboxed turn may read besides what its harness needs. List a secret only when a command the agent runs reads it.";
                 };
               };
+              conversation = lib.mkOption {
+                type = lib.types.enum [
+                  "agent"
+                  "channel"
+                ];
+                default = "agent";
+                description = "What one sidecar conversation covers. 'agent' keeps a single conversation across every channel, thread and direct message, so an instruction given in one place holds in all of them. 'channel' gives each channel, thread and direct message its own, so nothing said in one is remembered in another.";
+              };
               sidecarLifetime = lib.mkOption {
                 type = lib.types.enum [
                   "agent"

@@ -136,7 +136,7 @@ in
           inherit (cfg.harnesses.opencode) binaryInvocation;
           configurationAssignment = "OPENCODE_CONFIG=${lib.escapeShellArg (agentConfigurationFile name)}";
           stateAssignment = "XDG_DATA_HOME=${lib.escapeShellArg (channelBridgeStateDirectory name)}";
-          continueFlag = "\${CLAWDE_CHANNEL_SESSION_CONTINUATION:+--continue}";
+          continueFlag = "\${CLAWDE_CHANNEL_SESSION_CONTINUATION:+--session \"$CLAWDE_CHANNEL_SESSION_IDENTIFIER\"}";
         in
         "${unshadowedBinaryPathAssignment} ${configurationAssignment} ${stateAssignment} ${binaryInvocation} run --format json ${continueFlag} \"$CLAWDE_CHANNEL_PROMPT\" | ${extractReplyFromRunOutput} > \"$CLAWDE_CHANNEL_REPLY_FILE\"";
 

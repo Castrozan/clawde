@@ -7,6 +7,15 @@ CHANNEL_SESSION_IDENTIFIER_FILE_NAME = "channel-session-identifier"
 CHANNEL_SESSION_LAST_TURN_DATE_FILE_NAME = "channel-session-last-turn-date"
 
 
+def conversation_directory(
+    state_directory: str, harness_name: str, channel_identifier: str = ""
+) -> str:
+    harness_directory = os.path.join(state_directory, "sessions", harness_name)
+    if not channel_identifier:
+        return harness_directory
+    return os.path.join(harness_directory, "channels", channel_identifier)
+
+
 def session_started_marker_path(state_directory: str) -> str:
     return os.path.join(state_directory, SESSION_STARTED_MARKER_FILE_NAME)
 
@@ -32,13 +41,17 @@ def channel_session_identifier_path(state_directory: str) -> str:
     return os.path.join(state_directory, CHANNEL_SESSION_IDENTIFIER_FILE_NAME)
 
 
-def read_channel_session_identifier(state_directory: str) -> str | None:
+def read_identifier(path: str) -> str | None:
     try:
-        with open(channel_session_identifier_path(state_directory)) as identifier_file:
+        with open(path) as identifier_file:
             identifier = identifier_file.read().strip()
     except OSError:
         return None
     return identifier or None
+
+
+def read_channel_session_identifier(state_directory: str) -> str | None:
+    return read_identifier(channel_session_identifier_path(state_directory))
 
 
 def write_channel_session_identifier(state_directory: str, identifier: str) -> None:
