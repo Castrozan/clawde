@@ -12,6 +12,7 @@ from channel_turn.running_turn import kill_process_group
 from channel_turn.sandbox import TurnSandbox, environment_visible_to_the_turn
 
 STDERR_LINES_KEPT = 20
+KILL_WAIT_SECONDS = 5
 METHOD_NOT_FOUND = -32601
 CLOSED = {"closed": True}
 
@@ -166,8 +167,16 @@ class AppServerConnection:
         return answer["result"]
 
     def kill(self):
-        if self.is_alive():
+        if not self.is_alive():
+            return
+        try:
             kill_process_group(self.process)
+        except PermissionError:
+            pass
+        try:
+            self.process.wait(timeout=KILL_WAIT_SECONDS)
+        except subprocess.TimeoutExpired:
+            pass
 
     def close(self):
         self.kill()
