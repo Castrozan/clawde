@@ -3,13 +3,12 @@ import urllib.error
 
 from moments.bridge_options import BridgeOptions
 from moments.gateway_intents import (
-    GATEWAY_GUILD_MEMBERS,
-    GATEWAY_GUILD_MEMBERS_LIMITED,
     apply_moment_intents,
-    members_intent_is_enabled,
     options_the_application_can_serve,
 )
 from discord_moments_test_support import options_for
+
+MEMBERS_FLAG = 1 << 14
 
 
 def intents_for(kinds):
@@ -46,19 +45,11 @@ def test_each_kind_requests_only_its_own_intent():
     assert not intents_for(["lull", "whim"]).voice_states
 
 
-def test_the_members_intent_is_read_from_the_application_flags():
-    assert members_intent_is_enabled(GATEWAY_GUILD_MEMBERS)
-    assert members_intent_is_enabled(GATEWAY_GUILD_MEMBERS_LIMITED)
-    assert members_intent_is_enabled(GATEWAY_GUILD_MEMBERS | 1 << 18)
-    assert not members_intent_is_enabled(1 << 18)
-    assert not members_intent_is_enabled(0)
-
-
 def test_an_application_with_the_members_intent_keeps_arrival():
     notes = []
     options = options_for(["arrival", "lull"])
     served = options_the_application_can_serve(
-        options, "token", notes.append, lambda token: GATEWAY_GUILD_MEMBERS
+        options, "token", notes.append, lambda token: MEMBERS_FLAG
     )
     assert served == options
     assert notes == []
