@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "clawde",
+  "version": "0.1.0",
+  "description": "Speak, post, react and moderate on Discord as one of the user's bots.",
+  "repository": "https://github.com/Castrozan/clawde",
+  "author": {
+    "name": "Castrozan"
+  }
+}
