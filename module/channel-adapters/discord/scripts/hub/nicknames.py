@@ -7,7 +7,7 @@ async def apply_nickname(connection, nickname: str) -> tuple[dict, list[str]]:
     for guild_id in connection.guild_ids():
         try:
             member = await connection.call(
-                "GET", f"/guilds/{guild_id}/members/@me", None
+                "GET", f"/guilds/{guild_id}/members/{connection.user.id}", None
             )
             await connection.call(
                 "PATCH", f"/guilds/{guild_id}/members/@me", {"nick": nickname}

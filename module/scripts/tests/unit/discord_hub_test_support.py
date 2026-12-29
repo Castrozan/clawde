@@ -38,6 +38,7 @@ class FakeConnection:
     def __init__(self, guilds=(1,), nicknames=None, refuse_guilds=()):
         self.guilds = list(guilds)
         self.nicknames = dict(nicknames or {})
+        self.user = types.SimpleNamespace(id=BOT_USER_ID)
         self.refuse_guilds = set(refuse_guilds)
         self.calls = []
         self.sent = []
@@ -51,6 +52,8 @@ class FakeConnection:
         parts = path.split("/")
         if parts[1] == "guilds" and int(parts[2]) in self.refuse_guilds:
             raise HubError("discord answered 403: Missing Permissions")
+        if method == "GET" and path.endswith("/members/@me"):
+            raise HubError('discord answered 400: Value "@me" is not snowflake.')
         if parts[1] == "guilds" and method == "GET":
             return {"nick": self.nicknames.get(int(parts[2]))}
         if parts[1] == "guilds" and method == "PATCH":
