@@ -129,7 +129,7 @@ def test_messages_missed_while_away_are_caught_up_for_a_held_bot(tmp_path):
     connection.guilds = [visible_guild(channel)]
     owner_dm(connection, HistoryChannel(6, []))
     asyncio.run(connection.on_ready())
-    delivered = [call[0][3].splitlines()[4] for call in fixture.runner.calls]
+    delivered = [call[0][-1].splitlines()[4] for call in fixture.runner.calls]
     assert delivered == ["message id: 11", "message id: 12"]
 
 

@@ -10,7 +10,7 @@ from discord_hub_test_support import (
     make_message,
 )
 from hub.command_runner import CommandResult
-from hub.holder_delivery import deliver_to_holder, delivery_argv
+from hub.holder_delivery import delivery_argv, delivery_failure
 from hub.message_queue import DELIVERED, QueuedMessage
 
 
@@ -29,7 +29,7 @@ def test_the_text_names_bot_channel_author_ids_and_the_reply_command():
 
 def test_claude_and_codex_receive_through_a2a_send():
     argv = delivery_argv(CLAUDE_HOLDER, "text")
-    assert argv == ["a2a", "send", "block:one", "text"]
+    assert argv == ["a2a", "send", "--sender", "discord-hub", "block:one", "text"]
 
 
 def test_only_a_message_from_someone_else_warns_the_session():
@@ -48,10 +48,10 @@ def test_opencode_receives_through_its_api():
 
 def test_another_machine_is_reached_over_ssh():
     runner = RecordingRunner()
-    assert deliver_to_holder(REMOTE_HOLDER, "it's text", "chise", runner)
+    assert delivery_failure(REMOTE_HOLDER, "it's text", "chise", runner) is None
     argv = runner.calls[0][0]
     assert argv[:4] == ["ssh", "-o", "BatchMode=yes", "mac"]
-    assert argv[4].startswith("a2a send block:three ")
+    assert argv[4].startswith("a2a send --sender discord-hub block:three ")
 
 
 def test_a_timeout_counts_as_delivered_and_is_not_sent_twice(tmp_path):
@@ -67,12 +67,13 @@ def test_a_timeout_counts_as_delivered_and_is_not_sent_twice(tmp_path):
     ] == [1]
 
 
-def test_a_failed_send_stays_pending_and_is_retried(tmp_path):
+def test_a_failed_send_stays_pending_and_says_why(tmp_path, capsys):
     runner = RecordingRunner(CommandResult(1, "", "no such pane"))
     fixture = HubFixture(tmp_path, runner=runner)
     fixture.store.take(BOT_NAME, CLAUDE_HOLDER, "me", {})
     asyncio.run(fixture.receive(make_message(1)))
     assert [m.message_id for m in fixture.queue.pending(BOT_NAME)] == [1]
+    assert "will retry: no such pane" in capsys.readouterr().out
     runner.result = CommandResult(0, "", "")
     asyncio.run(fixture.delivery.deliver(BOT_NAME))
     assert fixture.queue.pending(BOT_NAME) == []
@@ -85,5 +86,5 @@ def test_messages_arrive_in_order(tmp_path):
     asyncio.run(fixture.receive(make_message(2)))
     fixture.store.take(BOT_NAME, CLAUDE_HOLDER, "me", {})
     asyncio.run(fixture.delivery.deliver(BOT_NAME))
-    order = [call[0][3].splitlines()[4] for call in fixture.runner.calls]
+    order = [call[0][-1].splitlines()[4] for call in fixture.runner.calls]
     assert order == ["message id: 1", "message id: 2"]

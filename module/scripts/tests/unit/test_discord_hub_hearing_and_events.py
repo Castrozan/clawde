@@ -125,7 +125,7 @@ def test_a_voice_join_becomes_a_short_text_naming_what_who_where_and_ids(tmp_pat
     take(operations, events="voice")
     report = voice_report(Person(), voice_state(None), voice_state(voice_channel()))
     asyncio.run(fixture.events.on_event(BOT_NAME, BOT_USER_ID, report))
-    text = fixture.runner.calls[0][0][3]
+    text = fixture.runner.calls[0][0][-1]
     for expected in (
         "voice",
         "joined voice channel lounge",

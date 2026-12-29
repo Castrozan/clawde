@@ -90,7 +90,13 @@ def test_messages_wait_for_the_next_holder_after_a_seat_is_lost(tmp_path):
     assert fixture.runner.calls == []
     fixture.store.take(BOT_NAME, CODEX_HOLDER, "me", {})
     asyncio.run(fixture.delivery.deliver(BOT_NAME))
-    assert fixture.runner.calls[0][0][:3] == ["a2a", "send", "block:two"]
+    assert fixture.runner.calls[0][0][:5] == [
+        "a2a",
+        "send",
+        "--sender",
+        "discord-hub",
+        "block:two",
+    ]
     assert fixture.queue.pending(BOT_NAME) == []
     assert [
         m.message_id for m in fixture.queue.messages_in_state(BOT_NAME, DELIVERED)

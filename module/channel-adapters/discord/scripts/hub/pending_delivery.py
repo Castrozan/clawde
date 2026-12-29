@@ -1,7 +1,7 @@
 import asyncio
 
 from hub.answer_audience import audience_allows
-from hub.holder_delivery import deliver_to_holder, delivery_text
+from hub.holder_delivery import delivery_failure, delivery_text
 from hub.hub_log import log
 from hub.message_queue import DELIVERED, MESSAGE_KIND, SKIPPED, MessageQueue
 from hub.seat_store import SeatStore
@@ -39,15 +39,18 @@ class PendingDelivery:
                     self.queue.mark(message.message_id, SKIPPED, OUT_OF_AUDIENCE_REASON)
                     self.ledgers[bot].finish(message.message_id)
                     continue
-                delivered = await asyncio.to_thread(
-                    deliver_to_holder,
+                failure = await asyncio.to_thread(
+                    delivery_failure,
                     seat.holder,
                     delivery_text(message, self.owner_id),
                     self.local_machine,
                     self.run,
                 )
-                if not delivered:
-                    log(f"{bot} could not reach {seat.holder.label()}, will retry")
+                if failure is not None:
+                    log(
+                        f"{bot} could not reach {seat.holder.label()},"
+                        f" will retry: {failure}"
+                    )
                     return
                 self.queue.mark(message.message_id, DELIVERED)
                 self.ledgers[bot].finish(message.message_id)
