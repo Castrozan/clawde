@@ -75,8 +75,19 @@ let
     }
   ) config.clawde.agents;
 
+  clawdeDiscordBridgeProbes = lib.mapAttrsToList (
+    agentName: _agentConfig:
+    healthCheckLib.mkProcessProbe {
+      name = "clawde Discord bridge: ${agentName}";
+      pattern = "bridge.py --agent-name ${agentName} ";
+    }
+  ) (lib.filterAttrs (_agentName: answersMessagesWhileDormant) config.clawde.agents);
+
   clawdeAgentProbes =
-    clawdeAgentProcessProbes ++ clawdeAgentPaneLivenessProbes ++ clawdeAgentHarnessProductivityProbes;
+    clawdeAgentProcessProbes
+    ++ clawdeAgentPaneLivenessProbes
+    ++ clawdeAgentHarnessProductivityProbes
+    ++ clawdeDiscordBridgeProbes;
 
   clawdeServiceProbe =
     if pkgs.stdenv.hostPlatform.isDarwin then
