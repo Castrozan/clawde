@@ -73,7 +73,7 @@ let
   bridgeOptionsAttributesFor =
     agent:
     let
-      discord = agent.channel.discord;
+      inherit (agent.channel) discord;
       inherit (discord) moments;
     in
     {
@@ -132,9 +132,9 @@ let
       sandboxFlag = lib.optionalString agent.channel.discord.sandbox.enable "--sandbox-specification ${
         sandboxSpecificationFor { inherit name agent workspaceDirectory; }
       }";
-      bridgeOptionsFlag = lib.optionalString (
-        agent.channel.discord.ownerId != null
-      ) "--bridge-options ${bridgeOptionsFileFor { inherit name agent; }}";
+      bridgeOptionsFlag =
+        lib.optionalString (agent.channel.discord.ownerId != null)
+          "--bridge-options ${bridgeOptionsFileFor { inherit name agent; }}";
       rotationFlag = lib.optionalString agent.dailySessionRotation "--daily-session-rotation";
       conversationFlag =
         lib.optionalString (agent.channel.discord.conversation == "channel")
