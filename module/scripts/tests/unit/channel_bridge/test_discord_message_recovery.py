@@ -90,3 +90,16 @@ def test_a_failed_direct_request_is_marked_and_room_chat_is_not(tmp_path):
     assert room_chat.reactions == []
     assert direct.reactions == [bridge.FAILED_TURN_REACTION]
     assert channel.sent == []
+
+
+def test_a_thread_follows_the_rules_of_its_channel(tmp_path):
+    channel = ReadableChannel()
+    client, _ = build_client(tmp_path, ANSWER)
+    allowed_thread = ReadableChannel()
+    allowed_thread.id, allowed_thread.parent_id = 7, channel.id
+    unknown_thread = ReadableChannel()
+    unknown_thread.id, unknown_thread.parent_id = 8, 9
+    asyncio.run(client.on_message(message_in(allowed_thread)))
+    asyncio.run(client.on_message(message_in(unknown_thread)))
+    assert allowed_thread.sent == [("pong", None)]
+    assert unknown_thread.sent == []

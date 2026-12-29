@@ -4,7 +4,11 @@ import os
 import sys
 
 import discord
-from channel_access import load_access_document, message_is_for_this_agent
+from channel_access import (
+    channel_identifier_that_grants_access,
+    load_access_document,
+    message_is_for_this_agent,
+)
 from channel_message.inbound_context import prompt_with_discord_message_context
 from channel_turn_harness import (
     harness_for_next_channel_turn,
@@ -122,9 +126,10 @@ class AgentBridgeClient(discord.Client):
         return self.user in message.mentions
 
     def is_for_this_agent(self, message: discord.Message) -> bool:
+        access_document = self.access_document_reader()
         return message_is_for_this_agent(
-            self.access_document_reader(),
-            str(message.channel.id),
+            access_document,
+            channel_identifier_that_grants_access(access_document, message.channel),
             str(message.author.id),
             message.author.bot,
             self.is_mentioned_in(message),

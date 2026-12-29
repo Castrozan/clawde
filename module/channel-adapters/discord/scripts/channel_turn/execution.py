@@ -70,6 +70,7 @@ def run_one_turn(
                 command,
                 cwd=workspace_directory,
                 env=environment,
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=TURN_TIMEOUT_SECONDS,

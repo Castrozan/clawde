@@ -17,6 +17,16 @@ def allowed_channel_identifiers(access_document: dict) -> set[str]:
     return {str(channel_identifier) for channel_identifier in groups}
 
 
+def channel_identifier_that_grants_access(access_document: dict, channel) -> str:
+    channel_identifier = str(channel.id)
+    parent_identifier = getattr(channel, "parent_id", None)
+    if parent_identifier is None:
+        return channel_identifier
+    if channel_identifier in allowed_channel_identifiers(access_document):
+        return channel_identifier
+    return str(parent_identifier)
+
+
 def group_settings_for_channel(access_document: dict, channel_identifier: str) -> dict:
     settings = access_document.get("groups", {}).get(channel_identifier, {})
     return settings if isinstance(settings, dict) else {}
