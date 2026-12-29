@@ -74,6 +74,21 @@ def test_failed_turns_publish_nothing_and_still_trigger_failover(tmp_path, comma
     ).exists()
 
 
+def test_an_answer_in_the_wrong_format_is_resent_by_the_same_conversation(tmp_path):
+    channel = RecordingChannel()
+    answer = shlex.quote('{"action":"reply","text":"the price is 45"}')
+    client, _ = build_client(
+        tmp_path,
+        'if [ -n "$CLAWDE_CHANNEL_SESSION_CONTINUATION" ]; '
+        f"then printf %s {answer}; else printf 'the price is 45'; fi "
+        '> "$CLAWDE_CHANNEL_REPLY_FILE"',
+    )
+
+    asyncio.run(client.on_message(StubMessage(channel, clean_content="how much?")))
+
+    assert channel.sent == [("the price is 45", None)]
+
+
 def test_a_real_reply_mentioning_the_placeholder_is_delivered_unchanged(tmp_path):
     reply = "You posted (no reply) again."
     envelope = json.dumps({"action": "reply", "text": reply})

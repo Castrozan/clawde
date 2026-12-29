@@ -42,6 +42,13 @@ from slash_commands import register_slash_commands
 
 LOGGED_FAILURE_CHARACTER_LIMIT = 400
 FAILED_TURN_REACTION = "\N{WARNING SIGN}\N{VARIATION SELECTOR-16}"
+RESEND_AS_ENVELOPE_PROMPT = (
+    "Your last answer was not delivered: it was not the required JSON object. "
+    "Without repeating any work, send that same answer again as exactly one JSON "
+    'object, {"action":"reply","text":"your answer"}, or '
+    '{"action":"silence","text":""} if you meant to say nothing. '
+    "Do not mention this message."
+)
 
 
 def log(agent_name: str, message: str) -> None:
@@ -230,16 +237,25 @@ class AgentBridgeClient(discord.Client):
         prompt: str,
         channel_identifier: str,
     ) -> ChannelTurnResult:
-        result = run_one_turn(
-            one_shot_turn_command,
-            self.workspace_directory,
-            self.conversation_directory(harness_name, channel_identifier),
-            prompt,
-            self.daily_session_rotation,
-            channel_identifier,
-            self.sandbox,
-            self.conversations.in_channel(channel_identifier).running_turn,
-        )
+        def run(turn_prompt: str, daily_session_rotation: bool) -> ChannelTurnResult:
+            return run_one_turn(
+                one_shot_turn_command,
+                self.workspace_directory,
+                self.conversation_directory(harness_name, channel_identifier),
+                turn_prompt,
+                daily_session_rotation,
+                channel_identifier,
+                self.sandbox,
+                self.conversations.in_channel(channel_identifier).running_turn,
+            )
+
+        result = run(prompt, self.daily_session_rotation)
+        if result.discarded_reply_reason:
+            log(
+                self.agent_name,
+                f"asking {harness_name} to resend: {result.discarded_reply_reason}",
+            )
+            result = run(RESEND_AS_ENVELOPE_PROMPT, False)
         if not result.succeeded:
             log(
                 self.agent_name,
