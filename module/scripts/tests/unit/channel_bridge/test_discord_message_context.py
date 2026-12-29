@@ -29,6 +29,7 @@ def test_the_harness_receives_discord_context_separate_from_message_content(
         "source": "discord",
         "message_id": "991",
         "chat_id": str(channel.id),
+        "reply_to_message_id": None,
         "user_id": str(message.author.id),
         "is_dm": is_direct_message,
         "is_bot_mentioned": False,

@@ -55,11 +55,16 @@ let
     }
   ) config.clawde.agents;
 
+  answersMessagesWhileDormant =
+    agentConfig:
+    agentConfig.channel.type == "discord" && agentConfig.channel.discord.sidecarLifetime == "service";
+
   clawdeAgentHarnessProductivityProbes = lib.mapAttrsToList (
-    agentName: _agentConfig:
+    agentName: agentConfig:
     healthCheckLib.mkCommandProbe {
       name = "clawde agent harness productivity: ${agentName}";
-      applicableWhen = agentExpectedRunningCommand agentName;
+      applicableWhen =
+        if answersMessagesWhileDormant agentConfig then null else agentExpectedRunningCommand agentName;
       command = lib.concatStringsSep " " [
         "PYTHONPATH=${lib.escapeShellArg "${agentWrapperDirectory}:${sharedHarnessDirectory}"}"
         "${pkgs.python312}/bin/python3"

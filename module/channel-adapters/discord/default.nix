@@ -17,6 +17,7 @@ let
 
   discordAdapterInstructions = builtins.readFile ./instructions/discord-runtime.md;
   discordSidecarAdapterInstructions = builtins.readFile ./instructions/discord-runtime-sidecar.md;
+  discordToolInstructions = builtins.readFile ./instructions/discord-tools.md;
 
   bridge = import ./bridge.nix { inherit pkgs lib homeDir; };
   inherit (bridge)
@@ -24,6 +25,18 @@ let
     discordChannelEnvDirectoryFor
     discordBridgeProcessMatchPatternFor
     discordBridgeCommandFor
+    ;
+
+  inherit
+    (import ./tools {
+      inherit
+        pkgs
+        lib
+        homeDir
+        discordChannelEnvDirectoryFor
+        ;
+    })
+    discordToolServersFor
     ;
 
   updateClaudePluginsMarketplace = pkgs.writeShellScript "update-claude-plugins-marketplace" ''
@@ -76,6 +89,15 @@ in
                 default = "auto";
                 description = "How the Discord channel is carried for this agent. 'auto' embeds when the harness serves discord in-process (claude plugin) and bridges through the sidecar one-shot turn otherwise (codex, opencode). 'embedded' forces the in-process plugin and 'sidecar' forces the bridge; forcing a transport the harness cannot provide fails a build-time assertion. Exactly one Discord client exists per bot token: a sidecar agent never also launches the plugin.";
               };
+              tools = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [
+                  "discord_get_messages"
+                  "discord_add_reaction"
+                ];
+                description = "Discord tools the agent may call while it answers a message, by the names listed at https://github.com/otnc/discord-mcp-cli/blob/main/docs/tools.md. They reach only the channel of that message, or the agent's allowed channels outside a channel turn. Empty gives none. Needs the sidecar transport, and makes the agent's MCP set strict like mcpServers does.";
+              };
               sidecarLifetime = lib.mkOption {
                 type = lib.types.enum [
                   "agent"
@@ -101,8 +123,11 @@ in
         agent:
         if discordTransportForAgent agent == "sidecar" then
           discordSidecarAdapterInstructions
+          + lib.optionalString (agent.channel.discord.tools != [ ]) discordToolInstructions
         else
           discordAdapterInstructions;
+
+      toolServersFor = discordToolServersFor;
 
       launchFlags =
         agent:

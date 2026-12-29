@@ -2,6 +2,7 @@
   cfg,
   getAgentTypeFor,
   getHarnessFor,
+  getChannelAdapterFor,
 }:
 let
   firstNonNull = preferred: fallback: if preferred != null then preferred else fallback;
@@ -18,6 +19,12 @@ let
       harnessDefaultModel = if harness != null then harness.defaultModel else null;
       typeDefault = selector: if agentType != null then selector agentType else null;
       typeList = selector: if agentType != null then selector agentType else [ ];
+      channelAdapter = getChannelAdapterFor agent;
+      channelToolServers =
+        if channelAdapter != null then
+          channelAdapter.toolServersFor { inherit name harnessName agent; }
+        else
+          { };
       typePersonality = if agentType != null then agentType.personalityTemplateFor agent else null;
       declaredModelWhenSameHarness =
         if harnessName == declaredAgent.harness then declaredAgent.model else null;
@@ -29,6 +36,11 @@ let
           firstNonNull (typeDefault (t: t.defaultModelByHarness.${harnessName} or null)) harnessDefaultModel
         )
       );
+      mcpServers =
+        if channelToolServers == { } then
+          agent.mcpServers
+        else
+          firstNonNull agent.mcpServers { } // channelToolServers;
       permissionMode = firstNonNull agent.permissionMode (
         firstNonNull (typeDefault (t: t.defaultPermissionMode)) "default"
       );

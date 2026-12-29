@@ -8,13 +8,19 @@ from channel_turn import session
 from channel_turn.result import ChannelTurnResult, completed_channel_turn
 
 TURN_TIMEOUT_SECONDS = 900
+CHANNEL_IDENTIFIER_ENVIRONMENT_VARIABLE = "CLAWDE_CHANNEL_IDENTIFIER"
 
 
 def build_turn_environment(
-    prompt: str, reply_file_path: str, resuming: bool, session_identifier: str
+    prompt: str,
+    reply_file_path: str,
+    resuming: bool,
+    session_identifier: str,
+    channel_identifier: str,
 ) -> dict[str, str]:
     return {
         **os.environ,
+        CHANNEL_IDENTIFIER_ENVIRONMENT_VARIABLE: channel_identifier,
         "CLAWDE_CHANNEL_PROMPT": prompt,
         "CLAWDE_CHANNEL_REPLY_FILE": reply_file_path,
         "CLAWDE_CHANNEL_SESSION_CONTINUATION": "1" if resuming else "",
@@ -28,6 +34,7 @@ def run_one_turn(
     state_directory: str,
     prompt: str,
     daily_session_rotation: bool = False,
+    channel_identifier: str = "",
 ) -> ChannelTurnResult:
     session.rotate_the_channel_session_if_needed(
         state_directory, daily_session_rotation
@@ -48,7 +55,11 @@ def run_one_turn(
                 ["bash", "-o", "pipefail", "-c", one_shot_turn_command],
                 cwd=workspace_directory,
                 env=build_turn_environment(
-                    prompt, reply_file_path, resuming, session_identifier
+                    prompt,
+                    reply_file_path,
+                    resuming,
+                    session_identifier,
+                    channel_identifier,
                 ),
                 capture_output=True,
                 text=True,
@@ -57,7 +68,8 @@ def run_one_turn(
         except subprocess.TimeoutExpired:
             session.forget_the_channel_session(state_directory)
             return ChannelTurnResult(
-                failure=f"one-shot turn exceeded {TURN_TIMEOUT_SECONDS} seconds"
+                failure=f"one-shot turn exceeded {TURN_TIMEOUT_SECONDS} seconds",
+                timed_out=True,
             )
         except OSError as error:
             session.forget_the_channel_session(state_directory)

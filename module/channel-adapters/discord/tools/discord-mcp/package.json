@@ -1,0 +1,9 @@
+{
+  "name": "clawde-discord-mcp",
+  "version": "1.5.0",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@djsk/discord-mcp": "1.5.0"
+  }
+}

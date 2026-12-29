@@ -7,6 +7,7 @@ class ChannelTurnResult:
     reply: str = ""
     failure: str | None = None
     discarded_reply_reason: str | None = None
+    timed_out: bool = False
 
     @property
     def succeeded(self) -> bool:

@@ -7,6 +7,8 @@ import discord
 from channel_access import load_access_document, message_is_for_this_agent
 from channel_message.inbound_context import prompt_with_discord_message_context
 from channel_turn_harness import (
+    harness_for_next_channel_turn,
+    harnesses_that_can_rescue_a_turn,
     record_channel_turn_result,
     resolve_active_one_shot_turn_command,
 )
@@ -16,8 +18,10 @@ from channel_message.outbound_reply import (
     split_reply_into_text_and_attachments,
 )
 from channel_turn.execution import run_one_turn
+from channel_turn.result import ChannelTurnResult
 
 BOT_TOKEN_ENVIRONMENT_VARIABLE = "DISCORD_BOT_TOKEN"
+LOGGED_FAILURE_CHARACTER_LIMIT = 400
 
 
 def log(agent_name: str, message: str) -> None:
@@ -48,6 +52,52 @@ class AgentBridgeClient(discord.Client):
     async def on_ready(self):
         log(self.agent_name, f"connected as {self.user}")
 
+    def run_turn_on_harness(
+        self,
+        harness_name: str,
+        one_shot_turn_command: str,
+        prompt: str,
+        channel_identifier: str,
+    ) -> ChannelTurnResult:
+        result = run_one_turn(
+            one_shot_turn_command,
+            self.workspace_directory,
+            os.path.join(self.state_directory, "sessions", harness_name),
+            prompt,
+            self.daily_session_rotation,
+            channel_identifier,
+        )
+        if not result.succeeded:
+            log(
+                self.agent_name,
+                f"{harness_name} turn failed: "
+                f"{result.failure[-LOGGED_FAILURE_CHARACTER_LIMIT:]}",
+            )
+        return result
+
+    def run_turn_on_the_first_working_harness(
+        self,
+        active_harness_name: str,
+        one_shot_turn_command: str,
+        prompt: str,
+        channel_identifier: str,
+    ) -> ChannelTurnResult:
+        result = self.run_turn_on_harness(
+            active_harness_name, one_shot_turn_command, prompt, channel_identifier
+        )
+        record_channel_turn_result(
+            self.launch_config_path, self.agent_name, active_harness_name, result
+        )
+        for rescue_harness_name, rescue_command in harnesses_that_can_rescue_a_turn(
+            self.launch_config_path, active_harness_name
+        ):
+            if result.succeeded or result.timed_out:
+                break
+            result = self.run_turn_on_harness(
+                rescue_harness_name, rescue_command, prompt, channel_identifier
+            )
+        return result
+
     async def on_message(self, message: discord.Message):
         is_bot_mentioned = self.user in message.mentions
         if not message_is_for_this_agent(
@@ -61,6 +111,7 @@ class AgentBridgeClient(discord.Client):
             return
         async with self.turn_lock:
             async with message.channel.typing():
+                harness_for_next_channel_turn(self.launch_config_path, self.agent_name)
                 active_harness_name, one_shot_turn_command = (
                     resolve_active_one_shot_turn_command(self.launch_config_path)
                 )
@@ -83,31 +134,20 @@ class AgentBridgeClient(discord.Client):
                     )
                     return
                 result = await asyncio.to_thread(
-                    run_one_turn,
+                    self.run_turn_on_the_first_working_harness,
+                    active_harness_name,
                     one_shot_turn_command,
-                    self.workspace_directory,
-                    os.path.join(self.state_directory, "sessions", active_harness_name),
                     prompt_with_discord_message_context(
                         message, prompt, is_bot_mentioned
                     ),
-                    self.daily_session_rotation,
-                )
-                record_channel_turn_result(
-                    self.launch_config_path,
-                    self.agent_name,
-                    active_harness_name,
-                    result,
+                    str(message.channel.id),
                 )
             if not result.succeeded:
-                log(
-                    self.agent_name,
-                    f"{active_harness_name} turn failed: {result.failure[:400]}",
-                )
                 return
             if result.discarded_reply_reason:
                 log(
                     self.agent_name,
-                    f"discarded {active_harness_name} output: {result.discarded_reply_reason}",
+                    f"discarded output: {result.discarded_reply_reason}",
                 )
             if not result.reply:
                 return

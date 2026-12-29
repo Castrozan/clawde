@@ -64,6 +64,15 @@ in
             {
               assertion =
                 !(
+                  agent.channel.type == "discord"
+                  && agent.channel.discord.tools != [ ]
+                  && (discordTransportResolution == null || discordTransportResolution.transport != "sidecar")
+                );
+              message = "Agent ${name}: channel.discord.tools needs the sidecar transport, because the embedded plugin already serves its own Discord tools. Set channel.discord.transport = 'sidecar' or drop the tools.";
+            }
+            {
+              assertion =
+                !(
                   agent.mcpServers != null
                   && agent.channel.type == "discord"
                   && discordTransportResolution != null

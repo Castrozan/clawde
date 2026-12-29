@@ -72,6 +72,7 @@ class StubMessage:
         self.attachments = list(attachments)
         self.stickers = list(stickers)
         self.mentions = []
+        self.reference = None
         self.guild = object()
 
 

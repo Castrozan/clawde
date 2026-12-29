@@ -16,7 +16,7 @@ let
 
   effectiveAgent = import ./effective-agent.nix {
     inherit cfg;
-    inherit (registries) getAgentTypeFor getHarnessFor;
+    inherit (registries) getAgentTypeFor getHarnessFor getChannelAdapterFor;
   };
 
   eligibleHarnesses = import ./eligible-harnesses.nix {

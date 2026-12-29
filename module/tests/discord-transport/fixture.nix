@@ -78,6 +78,23 @@ let
     };
   });
 
+  evaluatedWithTools =
+    transport:
+    evaluatedFor (discordAgentConfig {
+      harness = "claude";
+      inherit transport;
+      lifetime = "service";
+      tools = [ "discord_get_messages" ];
+    });
+  sidecarWithTools = evaluatedWithTools "sidecar";
+  toolServerFor =
+    harnessName:
+    (sidecarWithTools.config.clawde.channelAdapters.discord.toolServersFor {
+      name = "fixture-agent";
+      inherit harnessName;
+      agent = sidecarWithTools.config.clawde.agents.fixture-agent;
+    }).discord;
+
   claudeAutoSidecarProcess = builtins.head (sidecarProcessesFor claudeAutoEvaluated);
   claudeSidecarProcess = builtins.head (sidecarProcessesFor claudeSidecarEvaluated);
   claudeSidecarServiceLifetimeProcess = builtins.head (
@@ -122,6 +139,25 @@ in
     (assertion "sidecar-strict-mcp-permitted" "true" (
       stringify ((failedAssertionMessagesFor claudeSidecarWithMcpEvaluated) == [ ])
     ))
+    (assertion "embedded-tools-rejected" "true" (
+      stringify (
+        lib.any (message: builtins.match ".*discord.tools.*" message != null) (
+          failedAssertionMessagesFor (evaluatedWithTools "embedded")
+        )
+      )
+    ))
+    (assertion "sidecar-tools-permitted" "true" (
+      stringify (failedAssertionMessagesFor sidecarWithTools == [ ])
+    ))
+    (assertContains "claude-turn-loads-only-declared-tool-servers" "--strict-mcp-config" (
+      oneShotTurnCommandFor sidecarWithTools "claude"
+    ))
+    (assertion "codex-forwards-the-channel-to-its-tool-server" "CLAWDE_CHANNEL_IDENTIFIER" (
+      lib.concatStrings (toolServerFor "codex").env_vars
+    ))
+    (assertion "opencode-tool-server-is-local" "local" (toolServerFor "opencode").type)
+    (assertContains "tools-explained-to-the-agent" "discord-tools" (instructionsFor sidecarWithTools))
+    (assertLacks "no-tools-no-explanation" "discord-tools" (instructionsFor claudeSidecarEvaluated))
     (assertion "auto-claude-sidecar-enabled" "false" (stringify claudeAutoSidecarProcess.enabled))
     (assertion "auto-claude-sidecar-lifetime" "agent" claudeAutoSidecarProcess.lifetime)
     (assertContains "auto-claude-keeps-plugin-launch-flags"

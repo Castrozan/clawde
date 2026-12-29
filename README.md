@@ -119,6 +119,16 @@ dropping the channel. The bridge continues the agent's own channel conversation,
 separate from any manually started warm session, and `dailySessionRotation` also starts
 a fresh channel conversation whenever the local date crosses.
 
+When a turn fails, the bridge answers the same message on the next harness of
+`harnessFallbackChain`, and after three failures in a row it stays there for a day. A turn
+that ran out of time is not repeated, because it may already have acted.
+
+`channel.discord.tools` gives a sidecar agent Discord tools from
+[discord-mcp](https://github.com/otnc/discord-mcp-cli), such as `discord_get_messages`,
+`discord_add_reaction` and `discord_edit_message`. The agent gets only the tools you list,
+and during a turn they reach only the channel of the message being answered, so nobody can
+use the agent to read a channel they are not in.
+
 While the pane is absent, A2A peers cannot reach the agent: pane-backed A2A serves live
 windows only and reports the agent unavailable rather than waking it. A later increment
 may wake an on-demand pane for A2A, but Discord delivery never depends on that pane.

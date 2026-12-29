@@ -46,6 +46,12 @@
               default = _: [ ];
               description = "Function: { name, agent, workspaceDirectory, launchConfigPath } -> headless processes this adapter needs running beside the agent, each { name, command, process_match_pattern }. Used when the harness carries no inbound transport of its own and the channel has to be bridged by a separate process. The supervisor owns these directly rather than giving them a multiplexer window, so the agent's own window stays the single entrypoint a human opens, and their output goes to a log file instead of a pane. launchConfigPath names the agent's deploy-time launch config, which carries the per-harness one-shot turn commands the bridge needs so it can follow the agent across a runtime harness failover. process_match_pattern must identify exactly this agent's process in a `pgrep -f` over the whole machine, so it has to carry a delimiter after the agent name or it matches every agent whose name starts with this one.";
             };
+            toolServersFor = lib.mkOption {
+              type = lib.types.functionTo (lib.types.attrsOf lib.types.anything);
+              default = _: { };
+              description = "Function: { name, harnessName, agent } -> MCP servers this adapter gives the agent, keyed by server name and in the shape that harness expects. Merged over the agent's own mcpServers.";
+            };
+
             preActivation = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
