@@ -87,6 +87,7 @@ let
         inherit (moments) kinds;
         gathering_minimum_people = moments.gatheringMinimumPeople;
         gathering_minutes = moments.gatheringMinutes;
+        exchange_minutes = moments.exchangeMinutes;
         returning_after_days = moments.returningAfterDays;
         lull_minimum_messages = moments.lullMinimumMessages;
         lull_window_minutes = moments.lullWindowMinutes;

@@ -168,6 +168,7 @@ in
                 };
                 gatheringMinimumPeople = momentNumberOption 2 "People who must be in one voice channel for a voice_gathering.";
                 gatheringMinutes = momentNumberOption 2 "Minutes those people must stay together before a voice_gathering fires.";
+                exchangeMinutes = momentNumberOption 5 "Minutes an exchange with one person stays open after the bot answered them, so that person is heard without a mention.";
                 returningAfterDays = momentNumberOption 14 "Days of silence after which writing again counts as an arrival.";
                 lullMinimumMessages = momentNumberOption 15 "Messages within the lull window that make a channel lively.";
                 lullWindowMinutes = momentNumberOption 20 "Minutes in which the lively messages must fall.";
