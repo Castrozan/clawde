@@ -134,10 +134,16 @@ interrupted and answers what it missed: up to 12 hours back, 20 messages per cha
 
 `channel.discord.conversation` decides what one conversation covers. `"agent"`, the default, keeps a single one across
 every channel and direct message, so an instruction given in one place holds everywhere. `"channel"` gives each
-channel, thread and direct message its own.
+channel, thread and direct message its own, and answers up to `concurrentReplies` of them at the same time, 2 by
+default. Messages of one channel are always answered in order.
+
+`channel.discord.showProgress` posts one short line when a reply takes longer than 15 seconds, such as "Searching the
+web, step 3 (40s)", and removes it when the reply ends. It appears only when the agent was mentioned or messaged
+directly, and never shows the command itself.
 
 The people in `allowFrom` get three slash commands: `/stop` ends the reply being written, `/new` starts a fresh
-conversation and `/status` shows what the agent is doing. A reply can also carry up to five buttons, and a click reaches
+conversation and `/status` shows what the agent is doing. With a conversation per channel, `/stop` and `/new` act on the
+channel they are used in. A reply can also carry up to five buttons, and a click reaches
 the agent as a message from whoever clicked.
 
 On Linux, `channel.discord.sandbox.enable` runs each reply in a sandbox that sees only the agent's workspace, its

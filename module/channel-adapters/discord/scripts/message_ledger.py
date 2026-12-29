@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS channel_cursors (
     channel_id INTEGER PRIMARY KEY,
     message_id INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS progress_posts (
+    message_id INTEGER PRIMARY KEY,
+    progress_id INTEGER NOT NULL
+);
 """
 
 
@@ -104,6 +108,24 @@ class MessageLedger:
                 (FINISHED,),
             ).fetchall()
         return [UnfinishedMessage(*row) for row in rows]
+
+    def remember_progress(self, message_id: int, progress_id: int) -> None:
+        self._write(
+            "INSERT OR REPLACE INTO progress_posts (message_id, progress_id)"
+            " VALUES (?, ?)",
+            (message_id, progress_id),
+        )
+
+    def progress_of(self, message_id: int) -> int | None:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                "SELECT progress_id FROM progress_posts WHERE message_id = ?",
+                (message_id,),
+            ).fetchone()
+        return row[0] if row else None
+
+    def forget_progress(self, message_id: int) -> None:
+        self._write("DELETE FROM progress_posts WHERE message_id = ?", (message_id,))
 
     def advance_cursor(self, channel_id: int, message_id: int) -> None:
         self._write(

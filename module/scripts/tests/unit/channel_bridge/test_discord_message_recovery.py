@@ -114,7 +114,9 @@ def test_a_message_arriving_before_ready_is_answered_once(tmp_path):
 
     async def connect_while_a_message_arrives():
         reply = asyncio.create_task(client.on_message(message))
-        while client.running_turn.seconds_running() is None:
+        while (
+            client.conversations.in_channel("").running_turn.seconds_running() is None
+        ):
             await asyncio.sleep(0)
         await client.on_ready()
         await reply

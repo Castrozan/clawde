@@ -21,6 +21,7 @@ def build_turn_environment(
     resuming: bool,
     session_identifier: str,
     channel_identifier: str,
+    progress_file_path: str,
 ) -> dict[str, str]:
     inherited_environment = {
         name: value
@@ -33,6 +34,7 @@ def build_turn_environment(
         "CLAWDE_CHANNEL_PROMPT": prompt,
         "CLAWDE_CHANNEL_REPLY_FILE": reply_file_path,
         "CLAWDE_CHANNEL_SESSION_FILE": session_file_path,
+        "CLAWDE_CHANNEL_PROGRESS_FILE": progress_file_path,
         "CLAWDE_CHANNEL_SESSION_CONTINUATION": "1" if resuming else "",
         "CLAWDE_CHANNEL_SESSION_IDENTIFIER": session_identifier,
     }
@@ -48,6 +50,7 @@ def run_one_turn(
     sandbox: TurnSandbox | None = None,
     running_turn: RunningTurn | None = None,
 ) -> ChannelTurnResult:
+    running_turn = running_turn or RunningTurn()
     session.rotate_the_channel_session_if_needed(
         state_directory, daily_session_rotation
     )
@@ -63,6 +66,7 @@ def run_one_turn(
     with tempfile.TemporaryDirectory() as reply_directory:
         reply_file_path = os.path.join(reply_directory, "reply.txt")
         session_file_path = os.path.join(reply_directory, "session.txt")
+        running_turn.progress_file_path = os.path.join(reply_directory, "progress.txt")
         command = ["bash", "-o", "pipefail", "-c", one_shot_turn_command]
         environment = build_turn_environment(
             prompt,
@@ -71,12 +75,13 @@ def run_one_turn(
             resuming,
             session_identifier,
             channel_identifier,
+            running_turn.progress_file_path,
         )
         if sandbox is not None:
             command = [*sandbox.command_prefix(reply_directory), *command]
             environment = environment_visible_to_the_turn(environment)
         try:
-            completed_turn = (running_turn or RunningTurn()).run(
+            completed_turn = running_turn.run(
                 command, workspace_directory, environment, TURN_TIMEOUT_SECONDS
             )
         except TurnStopped:

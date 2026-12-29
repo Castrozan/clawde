@@ -82,15 +82,17 @@ let
         sandboxSpecificationFor { inherit name agent workspaceDirectory; }
       }";
       rotationFlag = lib.optionalString agent.dailySessionRotation "--daily-session-rotation";
-      conversationFlag = lib.optionalString (
-        agent.channel.discord.conversation == "channel"
-      ) "--conversation-per-channel";
+      conversationFlag =
+        lib.optionalString (agent.channel.discord.conversation == "channel")
+          "--conversation-per-channel --concurrent-replies ${toString agent.channel.discord.concurrentReplies}";
+      progressFlag = lib.optionalString agent.channel.discord.showProgress "--show-progress";
       bridgeArguments = lib.concatStringsSep " " [
         "${./scripts/bridge.py} ${discordBridgeIdentifyingArgumentsFor name} ${lib.escapeShellArg launchConfigPath}"
         "--workspace-directory ${lib.escapeShellArg workspaceDirectory}"
         "--state-directory ${lib.escapeShellArg (discordChannelEnvDirectoryFor name)}"
         rotationFlag
         conversationFlag
+        progressFlag
         sandboxFlag
       ];
     in

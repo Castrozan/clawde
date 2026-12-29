@@ -13,7 +13,7 @@
 }:
 let
   inherit (cfg.harnesses.claude) binaryInvocation;
-  printFlag = "--print \"$CLAWDE_CHANNEL_PROMPT\" --output-format json --json-schema ${lib.escapeShellArg (builtins.readFile ../../lib/channel-reply-schema.json)}";
+  printFlag = "--print \"$CLAWDE_CHANNEL_PROMPT\" --output-format stream-json --verbose --json-schema ${lib.escapeShellArg (builtins.readFile ../../lib/channel-reply-schema.json)}";
   channelSessionArguments = "\$(if [ -n \"\$CLAWDE_CHANNEL_SESSION_IDENTIFIER\" ]; then if [ -n \"\$CLAWDE_CHANNEL_SESSION_CONTINUATION\" ]; then printf -- '--resume %s' \"\$CLAWDE_CHANNEL_SESSION_IDENTIFIER\"; else printf -- '--session-id %s' \"\$CLAWDE_CHANNEL_SESSION_IDENTIFIER\"; fi; fi)";
   modelFlag = "--model ${agent.model}";
   nameFlag = "--name ${name}";

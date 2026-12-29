@@ -4,6 +4,7 @@ import types
 from .discord_bridge_test_support import (
     RecordingChannel,
     StubMessage,
+    bridge,
     build_client,
 )
 
@@ -32,7 +33,7 @@ def test_only_the_operator_may_use_a_command(tmp_path):
     client, _ = build_client(tmp_path, ANSWER)
     client.access_document_reader = lambda: {"allowFrom": [str(OPERATOR)]}
     respond = slash_commands.operator_command(
-        client, lambda _: client.stop_current_turn()
+        client, lambda _: client.stop_current_turn("")
     )
     operator, guest = RecordingInteraction(OPERATOR), RecordingInteraction(5)
     asyncio.run(respond(operator))
@@ -49,9 +50,11 @@ def test_stopping_a_reply_posts_nothing_and_leaves_nothing_to_resume(tmp_path):
         reply = asyncio.create_task(
             client.on_message(StubMessage(channel, clean_content="hello"))
         )
-        while client.running_turn.seconds_running() is None:
+        while (
+            client.conversations.in_channel("").running_turn.seconds_running() is None
+        ):
             await asyncio.sleep(0.01)
-        answer = await client.stop_current_turn()
+        answer = await client.stop_current_turn("")
         await asyncio.wait_for(reply, 10)
         return answer
 
@@ -73,7 +76,7 @@ def test_a_new_conversation_forgets_the_previous_one(tmp_path):
 
 def test_status_names_the_active_agent(tmp_path):
     client, _ = build_client(tmp_path, ANSWER)
-    status = asyncio.run(client.describe_status())
+    status = asyncio.run(client.describe_status(""))
     assert "Agent: codex" in status
     assert "Now: idle" in status
 
@@ -82,7 +85,7 @@ def test_channels_with_their_own_conversations_are_renewed_one_at_a_time(tmp_pat
     first, second = RecordingChannel(), RecordingChannel()
     second.id = first.id + 1
     client, _ = build_client(tmp_path, ANSWER.replace("%s", "said%s"))
-    client.conversation_per_channel = True
+    client.conversations = bridge.Conversations(True, 2)
     client.access_document_reader = lambda: {
         "groups": {
             str(channel.id): {"requireMention": False, "allowFrom": []}

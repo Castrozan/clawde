@@ -16,7 +16,8 @@ if harness == "codex":
     output_path = arguments[arguments.index("--output-last-message") + 1]
     Path(output_path).write_text(reply)
 elif harness == "claude":
-    assert arguments[arguments.index("--output-format") + 1] == "json"
+    assert arguments[arguments.index("--output-format") + 1] == "stream-json"
+    assert "--verbose" in arguments
     schema = json.loads(arguments[arguments.index("--json-schema") + 1])
     assert set(schema["required"]) == {"action", "text", "buttons"}
     print(

@@ -122,6 +122,12 @@ in
                 default = "agent";
                 description = "What one sidecar conversation covers. 'agent' keeps a single conversation across every channel, thread and direct message, so an instruction given in one place holds in all of them. 'channel' gives each channel, thread and direct message its own, so nothing said in one is remembered in another.";
               };
+              concurrentReplies = lib.mkOption {
+                type = lib.types.ints.positive;
+                default = 2;
+                description = "How many channels a sidecar agent answers at the same time when 'conversation' is 'channel'. Messages of one channel are always answered in order, and each running reply is a harness process of its own.";
+              };
+              showProgress = lib.mkEnableOption "a short line in the channel while a sidecar reply that was asked for by mention or direct message takes long. It names the kind of step, never the command, and is removed when the reply ends";
               sidecarLifetime = lib.mkOption {
                 type = lib.types.enum [
                   "agent"

@@ -4,6 +4,27 @@ import sys
 from collections.abc import Iterable
 
 
+STEP_BY_TOOL = {
+    "bash": "command",
+    "edit": "files",
+    "glob": "files",
+    "grep": "files",
+    "list": "files",
+    "patch": "files",
+    "read": "files",
+    "write": "files",
+    "webfetch": "web",
+    "websearch": "web",
+}
+
+
+def record_step(step: str) -> None:
+    progress_file_path = os.environ.get("CLAWDE_CHANNEL_PROGRESS_FILE")
+    if progress_file_path:
+        with open(progress_file_path, "a") as progress_file:
+            progress_file.write(f"{step}\n")
+
+
 def record_session(event: dict) -> None:
     session_file = os.environ.get("CLAWDE_CHANNEL_SESSION_FILE")
     if session_file and event.get("sessionID"):
@@ -30,7 +51,9 @@ def extract_assistant_reply(output_lines: Iterable[str]) -> str:
         part = event.get("part", {})
         if not isinstance(part, dict):
             raise ValueError("OpenCode emitted an invalid message part")
-        if event_type == "step_start":
+        if event_type == "tool_use":
+            record_step(STEP_BY_TOOL.get(part.get("tool"), "tool"))
+        elif event_type == "step_start":
             reply_parts.clear()
             completed = False
             step_open = True

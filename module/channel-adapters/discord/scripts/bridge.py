@@ -1,7 +1,9 @@
 import argparse
 import asyncio
+import contextlib
 import os
 import sys
+import threading
 
 import discord
 from channel_access import (
@@ -22,7 +24,9 @@ from channel_message.outbound_reply import (
     split_reply_into_text_and_attachments,
 )
 from channel_turn import session
+from channel_turn.conversations import Conversations
 from channel_turn.execution import BOT_TOKEN_ENVIRONMENT_VARIABLE, run_one_turn
+from channel_turn.progress import progress_shown, remove_progress
 from channel_turn.result import ChannelTurnResult
 from channel_turn.running_turn import RunningTurn
 from channel_turn.sandbox import TurnSandbox, load_turn_sandbox
@@ -55,6 +59,8 @@ class AgentBridgeClient(discord.Client):
         access_document_reader,
         sandbox: TurnSandbox | None = None,
         conversation_per_channel: bool = False,
+        concurrent_replies: int = 1,
+        shows_progress: bool = False,
     ):
         intents = discord.Intents.default()
         intents.message_content = True
@@ -71,9 +77,9 @@ class AgentBridgeClient(discord.Client):
         self.daily_session_rotation = daily_session_rotation
         self.access_document_reader = access_document_reader
         self.sandbox = sandbox
-        self.conversation_per_channel = conversation_per_channel
-        self.turn_lock = asyncio.Lock()
-        self.running_turn = RunningTurn()
+        self.conversations = Conversations(conversation_per_channel, concurrent_replies)
+        self.shows_progress = shows_progress
+        self.harness_record_guard = threading.Lock()
         self.slash_commands = register_slash_commands(self)
         self.ledger = MessageLedger(state_directory)
         self.is_caught_up = False
@@ -85,8 +91,8 @@ class AgentBridgeClient(discord.Client):
         except discord.HTTPException as failure:
             log(self.agent_name, f"cannot register slash commands: {failure}")
 
-    async def stop_current_turn(self) -> str:
-        if self.running_turn.stop():
+    async def stop_current_turn(self, channel_identifier: str) -> str:
+        if self.conversations.in_channel(channel_identifier).running_turn.stop():
             return "Stopped the current reply."
         return "Nothing is running."
 
@@ -94,12 +100,12 @@ class AgentBridgeClient(discord.Client):
         return session.conversation_directory(
             self.state_directory,
             harness_name,
-            channel_identifier if self.conversation_per_channel else "",
+            self.conversations.name_for(channel_identifier),
         )
 
     async def start_new_conversation(self, channel_identifier: str) -> str:
         sessions_directory = os.path.join(self.state_directory, "sessions")
-        async with self.turn_lock:
+        async with self.conversations.in_channel(channel_identifier).lock:
             if os.path.isdir(sessions_directory):
                 for harness_name in os.listdir(sessions_directory):
                     session.forget_the_channel_session(
@@ -107,14 +113,16 @@ class AgentBridgeClient(discord.Client):
                     )
         return "Started a fresh conversation."
 
-    async def describe_status(self) -> str:
+    async def describe_status(self, channel_identifier: str) -> str:
         harness_name, _ = resolve_active_one_shot_turn_command(self.launch_config_path)
-        seconds = self.running_turn.seconds_running()
+        conversation = self.conversations.in_channel(channel_identifier)
+        seconds = conversation.running_turn.seconds_running()
         activity = "idle" if seconds is None else f"replying for {seconds} seconds"
         unfinished = len(self.ledger.unfinished_messages())
         isolation = "off" if self.sandbox is None else "on"
         return (
             f"Agent: {harness_name}\nNow: {activity}\n"
+            f"Replies running: {self.conversations.replies_running()}\n"
             f"Unfinished messages: {unfinished}\nSandbox: {isolation}"
         )
 
@@ -156,6 +164,12 @@ class AgentBridgeClient(discord.Client):
     async def resume_unfinished_message(self, unfinished: UnfinishedMessage) -> None:
         try:
             channel = await open_channel(self, unfinished.channel_id)
+            await remove_progress(
+                channel,
+                unfinished.message_id,
+                self.ledger,
+                lambda note: log(self.agent_name, note),
+            )
             message = await channel.fetch_message(unfinished.message_id)
         except discord.NotFound:
             self.ledger.finish(unfinished.message_id)
@@ -224,7 +238,7 @@ class AgentBridgeClient(discord.Client):
             self.daily_session_rotation,
             channel_identifier,
             self.sandbox,
-            self.running_turn,
+            self.conversations.in_channel(channel_identifier).running_turn,
         )
         if not result.succeeded:
             log(
@@ -246,9 +260,10 @@ class AgentBridgeClient(discord.Client):
         )
         if result.stopped:
             return result
-        record_channel_turn_result(
-            self.launch_config_path, self.agent_name, active_harness_name, result
-        )
+        with self.harness_record_guard:
+            record_channel_turn_result(
+                self.launch_config_path, self.agent_name, active_harness_name, result
+            )
         for rescue_harness_name, rescue_command in harnesses_that_can_rescue_a_turn(
             self.launch_config_path, active_harness_name
         ):
@@ -282,11 +297,26 @@ class AgentBridgeClient(discord.Client):
             self.ledger.advance_cursor(message.channel.id, message.id)
         await self.answer_claimed_message(message)
 
+    def progress_of(self, message: discord.Message, running_turn: RunningTurn):
+        addressed = message.guild is None or self.is_mentioned_in(message)
+        if not (self.shows_progress and addressed):
+            return contextlib.nullcontext()
+        return progress_shown(
+            message,
+            running_turn,
+            self.ledger,
+            lambda note: log(self.agent_name, note),
+        )
+
     async def answer_claimed_message(self, message: discord.Message) -> None:
-        async with self.turn_lock:
-            async with message.channel.typing():
+        conversation = self.conversations.in_channel(str(message.channel.id))
+        async with conversation.lock:
+            async with message.channel.typing(), self.conversations.reply_slots:
                 self.ledger.begin_turn(message.id)
-                harness_for_next_channel_turn(self.launch_config_path, self.agent_name)
+                with self.harness_record_guard:
+                    harness_for_next_channel_turn(
+                        self.launch_config_path, self.agent_name
+                    )
                 active_harness_name, one_shot_turn_command = (
                     resolve_active_one_shot_turn_command(self.launch_config_path)
                 )
@@ -310,15 +340,16 @@ class AgentBridgeClient(discord.Client):
                     )
                     self.ledger.finish(message.id)
                     return
-                result = await asyncio.to_thread(
-                    self.run_turn_on_the_first_working_harness,
-                    active_harness_name,
-                    one_shot_turn_command,
-                    prompt_with_discord_message_context(
-                        message, prompt, self.is_mentioned_in(message)
-                    ),
-                    str(message.channel.id),
-                )
+                async with self.progress_of(message, conversation.running_turn):
+                    result = await asyncio.to_thread(
+                        self.run_turn_on_the_first_working_harness,
+                        active_harness_name,
+                        one_shot_turn_command,
+                        prompt_with_discord_message_context(
+                            message, prompt, self.is_mentioned_in(message)
+                        ),
+                        str(message.channel.id),
+                    )
             if result.stopped:
                 self.ledger.finish(message.id)
                 return
@@ -364,6 +395,17 @@ def parse_arguments() -> argparse.Namespace:
         "Without it one conversation covers them all.",
     )
     parser.add_argument(
+        "--concurrent-replies",
+        type=int,
+        default=1,
+        help="How many conversations may be answered at the same time.",
+    )
+    parser.add_argument(
+        "--show-progress",
+        action="store_true",
+        help="Post what a long reply is doing, and remove it when the reply ends.",
+    )
+    parser.add_argument(
         "--sandbox-specification",
         help="JSON file naming the only files a turn may see. Without it a turn "
         "has the full access of the user running the bridge.",
@@ -388,6 +430,8 @@ def main() -> None:
         lambda: load_access_document(arguments.state_directory),
         load_turn_sandbox(arguments.sandbox_specification),
         arguments.conversation_per_channel,
+        arguments.concurrent_replies,
+        arguments.show_progress,
     ).run(bot_token, log_handler=None)
 
 

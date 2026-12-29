@@ -13,7 +13,7 @@ def register_slash_commands(client) -> app_commands.CommandTree:
     actions = {
         "stop": (
             "Stop the reply being written now",
-            lambda _: client.stop_current_turn(),
+            lambda interaction: client.stop_current_turn(str(interaction.channel_id)),
         ),
         "new": (
             "Start a fresh conversation",
@@ -23,7 +23,7 @@ def register_slash_commands(client) -> app_commands.CommandTree:
         ),
         "status": (
             "Show what this agent is doing",
-            lambda _: client.describe_status(),
+            lambda interaction: client.describe_status(str(interaction.channel_id)),
         ),
     }
     tree = app_commands.CommandTree(client)

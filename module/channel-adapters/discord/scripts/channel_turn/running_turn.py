@@ -15,6 +15,14 @@ class RunningTurn:
         self._process: subprocess.Popen | None = None
         self._started_at = 0.0
         self._was_stopped = False
+        self.progress_file_path = ""
+
+    def steps(self) -> list[str]:
+        try:
+            with open(self.progress_file_path, encoding="utf-8") as progress_file:
+                return progress_file.read().split()
+        except (OSError, UnicodeError):
+            return []
 
     def seconds_running(self) -> int | None:
         with self._guard:

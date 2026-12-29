@@ -1,10 +1,10 @@
-import asyncio
 import contextlib
 import importlib.util
 import itertools
 import json
 import pathlib
 import sys
+import threading
 
 from discord_stub_test_support import install_discord_stub
 
@@ -45,17 +45,40 @@ class StubAttachment:
             destination_file.write(self.payload)
 
 
+class PostedMessage:
+    def __init__(self, channel, content, files):
+        self.id = next(message_identifiers)
+        self.channel = channel
+        self.posted = (content, files)
+
+    async def edit(self, content):
+        self.channel.edits.append(content)
+
+    async def delete(self):
+        self.channel.deleted.append(self.posted[0])
+        self.channel.sent.remove(self.posted)
+
+
 class RecordingChannel:
     def __init__(self):
         self.id = 640612380338028606
         self.sent = []
+        self.edits = []
+        self.deleted = []
+        self.posts = {}
 
     @contextlib.asynccontextmanager
     async def typing(self):
         yield
 
-    async def send(self, content, files=None):
-        self.sent.append((content, files))
+    async def send(self, content, files=None, silent=False):
+        post = PostedMessage(self, content, files)
+        self.posts[post.id] = post
+        self.sent.append(post.posted)
+        return post
+
+    def get_partial_message(self, message_id):
+        return self.posts[message_id]
 
 
 class StubAuthor:
@@ -108,12 +131,12 @@ def build_client(tmp_path, one_shot_turn_command):
     client.state_directory = str(state_directory)
     client.daily_session_rotation = False
     client.sandbox = None
-    client.conversation_per_channel = False
     client.access_document_reader = lambda: {
         "groups": {"640612380338028606": {"requireMention": False, "allowFrom": []}}
     }
-    client.turn_lock = asyncio.Lock()
-    client.running_turn = bridge.RunningTurn()
+    client.conversations = bridge.Conversations(False, 1)
+    client.shows_progress = False
+    client.harness_record_guard = threading.Lock()
     client.ledger = bridge.MessageLedger(str(state_directory))
     client.is_caught_up = True
     client.unfinished_at_start = client.ledger.unfinished_messages()
