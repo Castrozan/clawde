@@ -115,6 +115,6 @@ def build_client(tmp_path, one_shot_turn_command):
     client.running_turn = bridge.RunningTurn()
     client.ledger = bridge.MessageLedger(str(state_directory))
     client.is_caught_up = True
-    client.has_resumed_unfinished_messages = False
+    client.unfinished_at_start = client.ledger.unfinished_messages()
     client.user = object()
     return client, workspace_directory

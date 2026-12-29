@@ -75,7 +75,7 @@ class AgentBridgeClient(discord.Client):
         self.slash_commands = register_slash_commands(self)
         self.ledger = MessageLedger(state_directory)
         self.is_caught_up = False
-        self.has_resumed_unfinished_messages = False
+        self.unfinished_at_start = self.ledger.unfinished_messages()
 
     async def setup_hook(self) -> None:
         try:
@@ -111,11 +111,7 @@ class AgentBridgeClient(discord.Client):
 
     async def on_ready(self):
         log(self.agent_name, f"connected as {self.user}")
-        if not self.has_resumed_unfinished_messages:
-            self.has_resumed_unfinished_messages = True
-            unfinished = self.ledger.unfinished_messages()
-        else:
-            unfinished = []
+        unfinished, self.unfinished_at_start = self.unfinished_at_start, []
         missed = await self.claim_missed_messages()
         self.is_caught_up = True
         for unfinished_message in unfinished:

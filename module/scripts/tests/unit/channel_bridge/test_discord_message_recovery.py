@@ -30,6 +30,7 @@ def restart_with_missed(client, channel, missed):
         return missed
 
     client.get_channel = lambda _: channel
+    client.unfinished_at_start = client.ledger.unfinished_messages()
     client.is_caught_up = False
     original = bridge.missed_messages
     bridge.missed_messages = find_missed
@@ -103,3 +104,28 @@ def test_a_thread_follows_the_rules_of_its_channel(tmp_path):
     asyncio.run(client.on_message(message_in(unknown_thread)))
     assert allowed_thread.sent == [("pong", None)]
     assert unknown_thread.sent == []
+
+
+def test_a_message_arriving_before_ready_is_answered_once(tmp_path):
+    channel = ReadableChannel()
+    client, _ = build_client(tmp_path, f"sleep 0.3; {ANSWER}")
+    message = message_in(channel)
+    client.get_channel = lambda _: channel
+
+    async def connect_while_a_message_arrives():
+        reply = asyncio.create_task(client.on_message(message))
+        while client.running_turn.seconds_running() is None:
+            await asyncio.sleep(0)
+        await client.on_ready()
+        await reply
+
+    async def find_missed(*_):
+        return []
+
+    original = bridge.missed_messages
+    bridge.missed_messages = find_missed
+    try:
+        asyncio.run(connect_while_a_message_arrives())
+    finally:
+        bridge.missed_messages = original
+    assert channel.sent == [("pong", None)]
