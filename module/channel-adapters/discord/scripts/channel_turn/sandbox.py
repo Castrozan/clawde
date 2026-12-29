@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 from dataclasses import dataclass
 
 VISIBLE_ENVIRONMENT_VARIABLES = {
@@ -16,12 +17,69 @@ VISIBLE_ENVIRONMENT_VARIABLES = {
 }
 VISIBLE_ENVIRONMENT_PREFIXES = ("CLAWDE_CHANNEL_", "LC_")
 SYSTEM_READ_ONLY_PATHS = ("/nix/store", "/etc", "/run/current-system")
-OPTIONAL_SYSTEM_READ_ONLY_PATHS = (
-    "/bin",
-    "/usr/bin",
-    "/run/systemd/resolve",
-    "/run/wrappers",
+OPTIONAL_SYSTEM_READ_ONLY_PATHS = ("/bin", "/usr/bin")
+NAME_SERVER_ADDRESS = "169.254.1.53"
+PRIVATE_ADDRESS_RANGES = (
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "169.254.0.0/16",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
 )
+RESOLVER_FILE_NAME = "resolv.conf"
+
+
+@dataclass(frozen=True)
+class TurnNetwork:
+    pasta: str
+    ip: str
+    shell: str
+    reachable_loopback_ports: tuple[int, ...]
+
+    def command_prefix(self) -> list[str]:
+        ip = shlex.quote(self.ip)
+        close_private_ranges = [
+            f"{ip} route add unreachable {address_range} metric 1"
+            for address_range in PRIVATE_ADDRESS_RANGES
+        ]
+        script = "\n".join(
+            [
+                "set -eu",
+                f'set -- $({ip} -o route show default) -- "$@"',
+                'device=""',
+                'while [ "$1" != "--" ]; do',
+                '  if [ "$1" = dev ]; then device="$2"; fi',
+                "  shift",
+                "done",
+                "shift",
+                *close_private_ranges,
+                f'{ip} route add {NAME_SERVER_ADDRESS}/32 dev "$device"',
+                'exec "$@"',
+            ]
+        )
+        ports = ",".join(map(str, self.reachable_loopback_ports)) or "none"
+        return [
+            self.pasta,
+            "--config-net",
+            "--ipv4-only",
+            "--no-map-gw",
+            "--dns-forward",
+            NAME_SERVER_ADDRESS,
+            "--tcp-ports",
+            "none",
+            "--udp-ports",
+            "none",
+            "--tcp-ns",
+            ports,
+            "--udp-ns",
+            "none",
+            "--quiet",
+            "--",
+            self.shell,
+            "-c",
+            script,
+            "turn-network",
+        ]
 
 
 @dataclass(frozen=True)
@@ -31,6 +89,7 @@ class TurnSandbox:
     read_only_paths: tuple[str, ...]
     writable_directories: tuple[str, ...]
     writable_files: tuple[str, ...]
+    network: TurnNetwork
 
     def command_prefix(self, reply_directory: str) -> list[str]:
         for directory in self.writable_directories:
@@ -66,7 +125,20 @@ class TurnSandbox:
         ]
         for path, mount in sorted(mounts):
             arguments += [mount, path, path]
-        return [*arguments, "--bind", reply_directory, reply_directory, "--"]
+        resolver_path = os.path.join(reply_directory, RESOLVER_FILE_NAME)
+        with open(resolver_path, "w") as resolver_file:
+            resolver_file.write(f"nameserver {NAME_SERVER_ADDRESS}\n")
+        return [
+            *self.network.command_prefix(),
+            *arguments,
+            "--ro-bind",
+            resolver_path,
+            os.path.realpath("/etc/resolv.conf"),
+            "--bind",
+            reply_directory,
+            reply_directory,
+            "--",
+        ]
 
 
 def load_turn_sandbox(specification_path: str | None) -> TurnSandbox | None:
@@ -80,6 +152,14 @@ def load_turn_sandbox(specification_path: str | None) -> TurnSandbox | None:
         read_only_paths=tuple(specification["read_only_paths"]),
         writable_directories=tuple(specification["writable_directories"]),
         writable_files=tuple(specification["writable_files"]),
+        network=TurnNetwork(
+            pasta=specification["network"]["pasta"],
+            ip=specification["network"]["ip"],
+            shell=specification["network"]["shell"],
+            reachable_loopback_ports=tuple(
+                specification["network"]["reachable_loopback_ports"]
+            ),
+        ),
     )
 
 

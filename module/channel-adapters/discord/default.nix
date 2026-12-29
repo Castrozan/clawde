@@ -102,7 +102,12 @@ in
                 description = "Discord tools the agent may call while it answers a message, by the names listed at https://github.com/otnc/discord-mcp-cli/blob/main/docs/tools.md. They reach only the channel of that message, or the agent's allowed channels outside a channel turn. Empty gives none. Needs the sidecar transport, and makes the agent's MCP set strict like mcpServers does.";
               };
               sandbox = {
-                enable = lib.mkEnableOption "running each sidecar turn in a sandbox that sees only its workspace, its harness's own files and the paths listed here. Needs Linux and the sidecar transport. The network stays shared";
+                enable = lib.mkEnableOption "running each sidecar turn in a sandbox that sees only its workspace, its harness's own files and the paths listed here. Its network reaches the internet but no private address and no service of this machine. Needs Linux and the sidecar transport";
+                reachableLoopbackPorts = lib.mkOption {
+                  type = lib.types.listOf lib.types.port;
+                  default = [ ];
+                  description = "TCP ports of this machine's 127.0.0.1 a sandboxed turn may connect to.";
+                };
                 readOnlyPaths = lib.mkOption {
                   type = lib.types.listOf lib.types.str;
                   default = [ ];

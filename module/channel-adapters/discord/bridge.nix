@@ -57,6 +57,12 @@ let
         );
         writable_directories = lib.unique ([ workspaceDirectory ] ++ pathsOf "writableDirectories");
         writable_files = lib.unique (pathsOf "writableFiles");
+        network = {
+          pasta = lib.getExe' pkgs.passt "pasta";
+          ip = lib.getExe' pkgs.iproute2 "ip";
+          shell = pkgs.runtimeShell;
+          reachable_loopback_ports = agent.channel.discord.sandbox.reachableLoopbackPorts;
+        };
       }
     );
 
