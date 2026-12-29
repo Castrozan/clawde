@@ -67,6 +67,8 @@ let
     )).transport;
 in
 {
+  imports = [ ./hub.nix ];
+
   options.clawde.agents = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {
