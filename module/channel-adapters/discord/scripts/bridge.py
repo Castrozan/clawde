@@ -321,7 +321,7 @@ class AgentBridgeClient(discord.Client):
                     self.agent_name,
                     f"discarded output: {result.discarded_reply_reason}",
                 )
-                await self.give_up_on(message)
+                self.ledger.finish(message.id)
                 return
             if not result.reply:
                 self.ledger.finish(message.id)

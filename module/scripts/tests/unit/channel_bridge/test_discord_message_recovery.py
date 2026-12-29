@@ -129,3 +129,16 @@ def test_a_message_arriving_before_ready_is_answered_once(tmp_path):
     finally:
         bridge.missed_messages = original
     assert channel.sent == [("pong", None)]
+
+
+def test_a_placeholder_for_silence_leaves_no_mark_on_a_mention(tmp_path):
+    channel = ReadableChannel()
+    client, _ = build_client(
+        tmp_path, "printf '(no reply)' > \"$CLAWDE_CHANNEL_REPLY_FILE\""
+    )
+    message = message_in(channel)
+    message.mentions = [client.user]
+    asyncio.run(client.on_message(message))
+    assert channel.sent == []
+    assert message.reactions == []
+    assert client.ledger.unfinished_messages() == []
