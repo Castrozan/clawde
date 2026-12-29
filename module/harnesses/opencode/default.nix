@@ -40,6 +40,7 @@ let
       "$schema" = "https://opencode.ai/config.json";
       autoupdate = false;
       share = "disabled";
+      websearch.provider = "random";
       inherit (agent) model;
       instructions = [ (runtimeLocations.agentInstructionsFile name) ];
       permission = permissionMap;
