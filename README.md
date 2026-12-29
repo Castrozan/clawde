@@ -166,8 +166,9 @@ bot to a running agent session. `ownerId` names the person a seat answers by def
 lists entries with either `tokenSecretName` (the hub runs the bot) or `socket` (a bridge such as
 a sidecar agent's already runs it and holds it permanently; the hub forwards say, reply, react and
 call to it), `botReplyLimit` stops endless loops between bots (0 for none), and `remoteHost` makes
-the `discord` command on other machines run itself on the hub's host over ssh. The command is
-installed whenever the hub or `remoteHost` is set.
+the `discord` command on other machines run itself on the hub's host over ssh. `machine` is the name
+the hub reaches a machine by over ssh, required with `remoteHost`. The command is installed
+whenever the hub or `remoteHost` is set.
 
 `discord seats`, `take BOT [--answer me|everyone|IDS] [--name NAME] [--hear mentions|all]
 [--events voice,reactions,members,scheduled]`, `free BOT`, `give BOT SESSION`, `reply ID TEXT...

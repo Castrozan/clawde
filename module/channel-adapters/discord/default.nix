@@ -22,6 +22,7 @@ let
     inherit pkgs lib;
     operatorSocketPath = "${homeDir}/.local/state/discord-hub/sockets/operator.sock";
     remoteHost = null;
+    machine = null;
   };
 
   bridge = import ./bridge.nix {

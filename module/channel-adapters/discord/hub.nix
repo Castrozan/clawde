@@ -30,6 +30,7 @@ let
       state_directory = hubStateDirectory;
       socket_directory = hubSocketDirectory;
       bot_reply_limit = cfg.botReplyLimit;
+      inherit (cfg) machine;
     }
   );
 
@@ -40,7 +41,7 @@ let
 
   discordCommand = import ./discord-command.nix {
     inherit pkgs lib operatorSocketPath;
-    inherit (cfg) remoteHost;
+    inherit (cfg) remoteHost machine;
   };
 
   commandIsWanted = cfg.enable || cfg.remoteHost != null;
@@ -82,6 +83,12 @@ in
       default = 20;
       description = "Replies in a row between bots after which delivery pauses until a person writes. 0 means no limit.";
     };
+    machine = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Name the other machines reach this one by over ssh. The hub delivers a bot's messages to a session here under that name. Null uses the hostname.";
+    };
+
     remoteHost = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -90,7 +97,15 @@ in
   };
 
   config = lib.mkMerge [
-    (lib.mkIf commandIsWanted { home.packages = [ discordCommand ]; })
+    (lib.mkIf commandIsWanted {
+      assertions = [
+        {
+          assertion = cfg.remoteHost == null || cfg.machine != null;
+          message = "clawde.discordHub.machine must be set with remoteHost, or the hub cannot deliver messages to this machine.";
+        }
+      ];
+      home.packages = [ discordCommand ];
+    })
     (lib.mkIf cfg.enable {
       assertions = [
         {
