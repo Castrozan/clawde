@@ -63,7 +63,9 @@ def build_voice_calls(
     session = open_session_for(
         options, launch_config_path, workspace_directory, state_directory, sandbox
     )
-    avatar = AvatarVoice(options.avatar_program, options.avatar_bot)
+    avatar = AvatarVoice(
+        options.avatar_program, options.avatar_bot, counts_bots=options.hear_bots
+    )
     filler_directory = os.path.join(state_directory, "voice-fillers")
     os.makedirs(filler_directory, exist_ok=True)
     runtime = VoiceRuntime(

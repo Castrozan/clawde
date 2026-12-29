@@ -127,3 +127,34 @@ def test_hearing_other_bots_is_asked_for_explicitly():
         "--bot",
         "monster",
     ]
+
+
+def status_of(entries):
+    return CommandResult(0, json.dumps({"bots": entries}), "")
+
+
+OWN_ENTRY = {
+    "name": "monster",
+    "joined": True,
+    "present": [
+        {"id": "1", "name": "friend", "bot": False},
+        {"id": "2", "name": "other", "bot": True},
+    ],
+}
+
+
+def test_the_people_in_a_call_are_read_from_the_entry_of_the_bot():
+    entries = [{"name": "silver", "joined": False, "present": []}, OWN_ENTRY]
+    avatar = AvatarVoice("avatar", "monster", RecordingRunner(status_of(entries)))
+    assert avatar.people_in_call() == 1
+
+
+def test_bots_count_as_present_when_they_are_to_be_heard():
+    runner = RecordingRunner(status_of([OWN_ENTRY]))
+    assert AvatarVoice("avatar", "monster", runner, counts_bots=True).people_in_call() == 2
+
+
+def test_a_bot_that_has_not_joined_has_no_people():
+    entry = {"name": "monster", "joined": False, "present": []}
+    runner = RecordingRunner(status_of([entry]))
+    assert AvatarVoice("avatar", "monster", runner).people_in_call() is None

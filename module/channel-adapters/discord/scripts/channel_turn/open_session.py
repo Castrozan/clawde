@@ -158,6 +158,7 @@ class OpenSession:
 
     def close(self):
         self.connection.close()
+        self.start_times = []
 
     def last_stderr(self) -> str:
         return self.connection.last_stderr()

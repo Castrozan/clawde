@@ -121,7 +121,10 @@ class VoiceRuntime:
         try:
             self.session.ready_thread(CALL_THREAD)
         except OpenSessionFailure as failure:
-            self.log(f"the open session did not warm up: {failure}")
+            self.log(
+                f"the open session did not warm up: {failure}: "
+                f"{self.session.last_stderr()}"
+            )
         if self.filler is not None:
             made = self.filler.ensure()
             self.log(f"filler clips ready: new={made} total={len(self.filler.clips)}")

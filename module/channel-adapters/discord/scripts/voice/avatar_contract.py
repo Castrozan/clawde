@@ -103,9 +103,17 @@ def _utterance_from(record: dict) -> Utterance | None:
 
 
 class AvatarVoice:
-    def __init__(self, program: str, bot: str, run=run_command, start=subprocess.Popen):
+    def __init__(
+        self,
+        program: str,
+        bot: str,
+        run=run_command,
+        start=subprocess.Popen,
+        counts_bots: bool = False,
+    ):
         self.program = program
         self.bot = bot
+        self.counts_bots = counts_bots
         self.run = run
         self.start = start
 
@@ -143,13 +151,25 @@ class AvatarVoice:
             record = json.loads(self.status())
         except (AvatarRefused, ValueError):
             return None
-        if not isinstance(record, dict) or record.get("joined") is not True:
+        record = self.own_entry(record)
+        if record is None or record.get("joined") is not True:
             return None
         return sum(
             1
             for occupant in record.get("present", [])
-            if isinstance(occupant, dict) and not occupant.get("bot")
+            if isinstance(occupant, dict)
+            and (self.counts_bots or not occupant.get("bot"))
         )
+
+    def own_entry(self, record) -> dict | None:
+        if not isinstance(record, dict):
+            return None
+        if "bots" not in record:
+            return record
+        for entry in record["bots"]:
+            if isinstance(entry, dict) and entry.get("name") == self.bot:
+                return entry
+        return None
 
     def open_stream(self, sample_rate: int = STREAM_SAMPLE_RATE) -> subprocess.Popen:
         return self.start(

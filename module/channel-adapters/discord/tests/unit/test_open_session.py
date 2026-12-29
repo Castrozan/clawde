@@ -1,6 +1,7 @@
 import json
 import pathlib
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -177,3 +178,12 @@ def test_the_bot_token_never_reaches_the_server_environment(tmp_path):
     connection.start()
     assert "DISCORD_BOT_TOKEN" not in recorded
     assert recorded["PATH"] == "/bin"
+
+
+def test_closing_on_purpose_does_not_count_toward_the_restart_limit(tmp_path):
+    session = OpenSession(
+        ["true"], str(tmp_path), {}, None, None, connection=SimpleNamespace(close=lambda: None)
+    )
+    session.start_times = [1.0, 2.0, 3.0, 4.0]
+    session.close()
+    assert session.start_times == []
