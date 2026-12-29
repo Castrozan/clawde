@@ -1,0 +1,45 @@
+import json
+
+from hub.command_runner import argv_for_machine
+from hub.holder_identity import OPENCODE_HARNESS, Holder
+from hub.message_queue import QueuedMessage
+
+DELIVERY_TIMEOUT_SECONDS = 90
+
+
+def delivery_text(message: QueuedMessage) -> str:
+    return "\n".join(
+        [
+            f"Discord message for bot {message.bot}",
+            f"channel: {message.channel_name} ({message.channel_id})",
+            f"author: {message.author_name}",
+            f"author id: {message.author_id}",
+            f"message id: {message.message_id}",
+            "",
+            message.body,
+            "",
+            f'Answer by running: discord reply --bot {message.bot} {message.message_id} "your answer"',
+            "Attach a file with --file PATH, once per file. Say nothing if no answer is due.",
+        ]
+    )
+
+
+def delivery_argv(holder: Holder, text: str) -> list[str]:
+    if holder.harness == OPENCODE_HARNESS:
+        return [
+            "opencode",
+            "api",
+            "post",
+            f"/api/session/{holder.session}/prompt",
+            "--data",
+            json.dumps({"text": text}),
+        ]
+    return ["a2a", "send", holder.pane, text]
+
+
+def deliver_to_holder(holder: Holder, text: str, local_machine: str, run) -> bool:
+    result = run(
+        argv_for_machine(delivery_argv(holder, text), holder.machine, local_machine),
+        DELIVERY_TIMEOUT_SECONDS,
+    )
+    return result.timed_out or result.returncode == 0
