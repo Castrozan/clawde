@@ -2,8 +2,10 @@ import argparse
 import asyncio
 import os
 
+import discord
 from hub.event_intake import EventIntake
-from hub.bot_connection import BotConnection, read_token_when_present
+from hub.bot_connection import BotConnection
+from hub.bot_start import keep_bot_connected
 from hub.command_runner import run_command
 from hub.hub_config import load_hub_config
 from hub.hub_database import prepare_database
@@ -75,20 +77,21 @@ async def run_hub(config_path: str) -> None:
         mark_asleep,
     )
     events = EventIntake(config.owner_id, store, queue, delivery.deliver)
+
+    def open_connection(bot, intents):
+        connection = BotConnection(
+            bot.name, bot_directories[bot.name], intake, events, intents
+        )
+        connections[bot.name] = connection
+        return connection
+
     for bot in config.bots:
         if bot.socket is not None:
             connections[bot.name] = SocketForwardedBot(bot.name, bot.socket)
         else:
-            connections[bot.name] = BotConnection(
-                bot.name, bot_directories[bot.name], intake, events
-            )
+            open_connection(bot, discord.Intents.all())
     operations = HubOperations(store, queue, connections, trigger_delivery)
     tokens = {}
-
-    async def start_bot(bot):
-        token = await read_token_when_present(bot.token_file)
-        tokens[bot.name] = token
-        await connections[bot.name].start(token)
 
     async def operator_handler(request):
         return await operations.handle(request)
@@ -130,7 +133,10 @@ async def run_hub(config_path: str) -> None:
                 await delivery.deliver(bot)
 
     log(f"serving {len(config.bots)} bots")
-    await asyncio.gather(watch_holders(), *(start_bot(bot) for bot in token_bots))
+    await asyncio.gather(
+        watch_holders(),
+        *(keep_bot_connected(bot, open_connection, tokens) for bot in token_bots),
+    )
 
 
 def main() -> None:

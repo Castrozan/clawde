@@ -33,7 +33,6 @@ class RecordingEvents:
 def load_connection_class():
     stub = install_discord_stub()
     stub.Client = RecordingClient
-    stub.Intents = types.SimpleNamespace(all=lambda: "all-intents")
     stub.AllowedMentions = types.SimpleNamespace(all=lambda: "all-mentions")
     sys.modules.pop("hub.bot_connection", None)
     return importlib.import_module("hub.bot_connection").BotConnection
@@ -41,7 +40,11 @@ def load_connection_class():
 
 def connect(tmp_path, fixture, events=None):
     connection = load_connection_class()(
-        BOT_NAME, str(tmp_path), fixture.intake, events or fixture.events
+        BOT_NAME,
+        str(tmp_path),
+        fixture.intake,
+        events or fixture.events,
+        "the-given-intents",
     )
     connection.user = types.SimpleNamespace(id=BOT_USER_ID)
     connection.guilds = []
@@ -86,7 +89,7 @@ def owner_dm(connection, channel):
 def test_the_bot_may_mention_everyone_and_roles_and_sees_every_intent(tmp_path):
     connection = connect(tmp_path, HubFixture(tmp_path))
     assert connection.options["allowed_mentions"] == "all-mentions"
-    assert connection.options["intents"] == "all-intents"
+    assert connection.options["intents"] == "the-given-intents"
 
 
 def test_a_voice_event_from_discord_reaches_the_event_intake(tmp_path):

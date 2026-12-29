@@ -36,9 +36,9 @@ async def read_token_when_present(token_file: str) -> str:
 
 
 class BotConnection(DiscordActions, discord.Client):
-    def __init__(self, bot_name: str, state_directory: str, intake, events):
+    def __init__(self, bot_name: str, state_directory: str, intake, events, intents):
         super().__init__(
-            intents=discord.Intents.all(),
+            intents=intents,
             allowed_mentions=discord.AllowedMentions.all(),
         )
         self.bot_name = bot_name
