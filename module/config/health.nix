@@ -30,7 +30,7 @@ let
     agentName: _agentConfig:
     healthCheckLib.mkProcessProbe {
       name = "clawde agent: ${agentName}";
-      pattern = "agent-wrapper/wrapper.py --agent-name ${agentName}";
+      pattern = "[a]gent-wrapper/wrapper.py --agent-name ${agentName}";
       applicableWhen = agentExpectedRunningCommand agentName;
     }
   ) config.clawde.agents;
@@ -79,7 +79,7 @@ let
     agentName: _agentConfig:
     healthCheckLib.mkProcessProbe {
       name = "clawde Discord bridge: ${agentName}";
-      pattern = "bridge.py --agent-name ${agentName} ";
+      pattern = "[b]ridge.py --agent-name ${agentName} ";
     }
   ) (lib.filterAttrs (_agentName: answersMessagesWhileDormant) config.clawde.agents);
 
