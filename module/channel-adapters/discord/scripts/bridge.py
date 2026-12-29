@@ -11,6 +11,10 @@ from channel_access import (
     load_access_document,
     message_is_for_this_agent,
 )
+from hub.discord_actions import DiscordActions
+from hub.hub_operations import HubOperations
+from hub.recent_message_channels import NoSeats, RecentMessageChannels
+from hub.socket_server import serve_unix_socket
 from channel_message.inbound_context import prompt_with_discord_message_context
 from channel_turn_harness import (
     harness_for_next_channel_turn,
@@ -55,7 +59,7 @@ def log(agent_name: str, message: str) -> None:
     print(f"[clawde-discord-bridge:{agent_name}] {message}", flush=True)
 
 
-class AgentBridgeClient(discord.Client):
+class AgentBridgeClient(DiscordActions, discord.Client):
     def __init__(
         self,
         agent_name: str,
@@ -68,6 +72,7 @@ class AgentBridgeClient(discord.Client):
         conversation_per_channel: bool = False,
         concurrent_replies: int = 1,
         shows_progress: bool = False,
+        hub_socket_path: str | None = None,
     ):
         intents = discord.Intents.default()
         intents.message_content = True
@@ -86,13 +91,34 @@ class AgentBridgeClient(discord.Client):
         self.sandbox = sandbox
         self.conversations = Conversations(conversation_per_channel, concurrent_replies)
         self.shows_progress = shows_progress
+        self.hub_socket_path = hub_socket_path
+        self.permanent_holder = agent_name
+        self.recent_messages = RecentMessageChannels(agent_name)
+        self.hub_operations = HubOperations(
+            NoSeats(),
+            self.recent_messages,
+            {agent_name: self},
+            lambda bot: None,
+        )
+        self.hub_server = None
         self.harness_record_guard = threading.Lock()
         self.slash_commands = register_slash_commands(self)
         self.ledger = MessageLedger(state_directory)
         self.is_caught_up = False
         self.unfinished_at_start = self.ledger.unfinished_messages()
 
+    async def serve_hub_socket(self) -> None:
+        async def handle(request: dict) -> dict:
+            return await self.hub_operations.handle(request, self.agent_name)
+
+        def secrets() -> list[str]:
+            return [os.environ.get(BOT_TOKEN_ENVIRONMENT_VARIABLE, "")]
+
+        self.hub_server = await serve_unix_socket(self.hub_socket_path, handle, secrets)
+
     async def setup_hook(self) -> None:
+        if self.hub_socket_path:
+            await self.serve_hub_socket()
         try:
             await self.slash_commands.sync()
         except discord.HTTPException as failure:
@@ -305,6 +331,7 @@ class AgentBridgeClient(discord.Client):
         await self.on_message(choice)
 
     async def on_message(self, message: discord.Message):
+        self.recent_messages.remember(message.id, message.channel.id)
         if not self.is_for_this_agent(message):
             return
         if not self.ledger.claim(message.id, message.channel.id):
@@ -422,6 +449,10 @@ def parse_arguments() -> argparse.Namespace:
         help="Post what a long reply is doing, and remove it when the reply ends.",
     )
     parser.add_argument(
+        "--hub-socket",
+        help="Unix socket on which the bridge serves the discord command for its bot.",
+    )
+    parser.add_argument(
         "--sandbox-specification",
         help="JSON file naming the only files a turn may see. Without it a turn "
         "has the full access of the user running the bridge.",
@@ -448,6 +479,7 @@ def main() -> None:
         arguments.conversation_per_channel,
         arguments.concurrent_replies,
         arguments.show_progress,
+        arguments.hub_socket,
     ).run(bot_token, log_handler=None)
 
 

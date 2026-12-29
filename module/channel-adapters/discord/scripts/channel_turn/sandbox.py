@@ -14,6 +14,7 @@ VISIBLE_ENVIRONMENT_VARIABLES = {
     "TERMINFO_DIRS",
     "TZDIR",
     "USER",
+    "DISCORD_HUB_SOCKET",
 }
 VISIBLE_ENVIRONMENT_PREFIXES = ("CLAWDE_CHANNEL_", "LC_")
 SYSTEM_READ_ONLY_PATHS = ("/nix/store", "/etc", "/run/current-system")

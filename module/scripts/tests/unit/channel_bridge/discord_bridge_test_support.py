@@ -29,6 +29,9 @@ def load_bridge_module():
 
 
 bridge = load_bridge_module()
+from hub.hub_operations import HubOperations  # noqa: E402
+from hub.recent_message_channels import NoSeats, RecentMessageChannels  # noqa: E402
+
 message_identifiers = itertools.count(991)
 
 
@@ -141,4 +144,11 @@ def build_client(tmp_path, one_shot_turn_command):
     client.is_caught_up = True
     client.unfinished_at_start = client.ledger.unfinished_messages()
     client.user = object()
+    client.recent_messages = RecentMessageChannels("monster")
+    client.permanent_holder = "monster"
+    client.hub_socket_path = None
+    client.hub_server = None
+    client.hub_operations = HubOperations(
+        NoSeats(), client.recent_messages, {"monster": client}, lambda bot: None
+    )
     return client, workspace_directory
