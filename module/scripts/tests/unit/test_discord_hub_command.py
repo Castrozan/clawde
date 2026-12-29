@@ -128,3 +128,26 @@ def test_route_splitting_keeps_rate_limit_major_parameters():
     assert route.query == {"limit": "5"}
     plain = split_request_path("/users/@me")
     assert (plain.template, plain.parameters) == ("/users/@me", {})
+
+
+def test_take_carries_hear_and_events_options():
+    request = request_for(
+        ["take", "alpha", "--hear", "all", "--events", "voice,members"],
+        {"OPENCODE_SESSION_ID": "ses_9"},
+    )
+    assert request["hear"] == "all"
+    assert request["events"] == "voice,members"
+
+
+def test_the_turn_sandbox_shows_the_hub_socket_but_never_the_bot_token():
+    from channel_turn.sandbox import environment_visible_to_the_turn
+
+    visible = environment_visible_to_the_turn(
+        {
+            "DISCORD_HUB_SOCKET": "/state/hub.sock",
+            "DISCORD_BOT_TOKEN": "secret",
+            "PATH": "/bin",
+        }
+    )
+    assert visible["DISCORD_HUB_SOCKET"] == "/state/hub.sock"
+    assert "DISCORD_BOT_TOKEN" not in visible

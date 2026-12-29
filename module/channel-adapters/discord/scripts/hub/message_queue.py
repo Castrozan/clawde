@@ -3,12 +3,14 @@ from dataclasses import dataclass
 
 from hub.hub_database import execute_write, fetch_rows
 
+MESSAGE_KIND = "message"
+EVENT_KIND = "event"
 PENDING = "pending"
 DELIVERED = "delivered"
 SKIPPED = "skipped"
 MESSAGE_COLUMNS = (
     "message_id, bot, channel_id, channel_name, author_id, author_name, "
-    "author_is_bot, body, state, reason"
+    "author_is_bot, body, kind, state, reason"
 )
 
 
@@ -22,6 +24,7 @@ class QueuedMessage:
     author_name: str
     author_is_bot: bool
     body: str
+    kind: str = MESSAGE_KIND
     state: str = PENDING
     reason: str = ""
 
@@ -36,8 +39,9 @@ def message_from_row(row: tuple) -> QueuedMessage:
         author_name=row[5],
         author_is_bot=bool(row[6]),
         body=row[7],
-        state=row[8],
-        reason=row[9],
+        kind=row[8],
+        state=row[9],
+        reason=row[10],
     )
 
 
@@ -49,7 +53,7 @@ class MessageQueue:
         execute_write(
             self.database_path,
             f"INSERT OR REPLACE INTO messages ({MESSAGE_COLUMNS}, created)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 message.message_id,
                 message.bot,
@@ -59,6 +63,7 @@ class MessageQueue:
                 message.author_name,
                 int(message.author_is_bot),
                 message.body,
+                message.kind,
                 state,
                 reason,
                 time.time(),
@@ -69,7 +74,7 @@ class MessageQueue:
         rows = fetch_rows(
             self.database_path,
             f"SELECT {MESSAGE_COLUMNS} FROM messages"
-            " WHERE bot = ? AND state = ? ORDER BY message_id",
+            " WHERE bot = ? AND state = ? ORDER BY created, message_id",
             (bot, PENDING),
         )
         return [message_from_row(row) for row in rows]

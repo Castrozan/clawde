@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS seats (
     machine TEXT NOT NULL,
     name TEXT NOT NULL,
     answer TEXT NOT NULL,
+    hear TEXT NOT NULL DEFAULT 'mentions',
+    events TEXT NOT NULL DEFAULT '',
     since REAL NOT NULL,
     missed_checks INTEGER NOT NULL DEFAULT 0,
     previous_nicknames TEXT NOT NULL DEFAULT '{}'
@@ -25,6 +27,7 @@ CREATE TABLE IF NOT EXISTS messages (
     author_name TEXT NOT NULL,
     author_is_bot INTEGER NOT NULL,
     body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'message',
     state TEXT NOT NULL,
     reason TEXT NOT NULL DEFAULT '',
     created REAL NOT NULL

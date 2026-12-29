@@ -46,9 +46,9 @@ async def messages_missed_in(channel, ledger) -> list:
     ]
 
 
-async def missed_messages(client, access_document: dict, ledger, report) -> list:
+async def missed_in_channels(channels: list, ledger, report) -> list:
     missed = []
-    for channel in await channels_to_catch_up(client, access_document, report):
+    for channel in channels:
         try:
             missed += await messages_missed_in(channel, ledger)
         except discord.HTTPException as failure:
@@ -57,3 +57,8 @@ async def missed_messages(client, access_document: dict, ledger, report) -> list
     if len(missed) > CATCH_UP_LIMIT:
         report(f"skipped {len(missed) - CATCH_UP_LIMIT} older missed messages")
     return missed[-CATCH_UP_LIMIT:]
+
+
+async def missed_messages(client, access_document: dict, ledger, report) -> list:
+    channels = await channels_to_catch_up(client, access_document, report)
+    return await missed_in_channels(channels, ledger, report)

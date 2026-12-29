@@ -58,6 +58,8 @@ def build_request(command: ParsedCommand, environment: dict, run, machine: str) 
         ).to_dict()
         request["answer"] = command.option("--answer")
         request["name"] = command.option("--name")
+        request["hear"] = command.option("--hear")
+        request["events"] = command.option("--events")
     elif verb == "give":
         sessions = local_sessions(run, machine)
         request["holder"] = resolve_session_reference(

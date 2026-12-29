@@ -1,9 +1,11 @@
+import datetime
 import types
 
 from hub.command_runner import CommandResult
 from hub.hub_database import prepare_database
 from hub.hub_errors import HubError
 from hub.holder_identity import Holder
+from hub.event_intake import EventIntake
 from hub.message_intake import MessageIntake
 from hub.message_queue import MessageQueue
 from hub.pending_delivery import PendingDelivery
@@ -79,6 +81,7 @@ def make_message(
         guild=object() if in_guild else None,
         mentions=[types.SimpleNamespace(id=BOT_USER_ID)] if mentions_bot else [],
         reference=None,
+        created_at=datetime.datetime.now(datetime.timezone.utc),
     )
 
 
@@ -91,6 +94,18 @@ class NamedAuthor:
         return f"user{self.id}"
 
 
+class RecordingTyping:
+    def __init__(self):
+        self.started = []
+        self.stopped = []
+
+    def start(self, bot, channel_id):
+        self.started.append((bot, channel_id))
+
+    def stop(self, bot, channel_id):
+        self.stopped.append((bot, channel_id))
+
+
 class HubFixture:
     def __init__(self, directory, limit=20, runner=None, bots=(BOT_NAME,)):
         database_path = prepare_database(str(directory))
@@ -99,9 +114,20 @@ class HubFixture:
         self.chain = ReplyChain(database_path, limit)
         self.ledgers = {bot: MessageLedger(str(directory / bot)) for bot in bots}
         self.runner = runner or RecordingRunner()
+        self.typing = RecordingTyping()
+        self.asleep = []
         self.delivery = PendingDelivery(
-            self.store, self.queue, self.ledgers, OWNER_ID, "chise", self.runner
+            self.store,
+            self.queue,
+            self.ledgers,
+            OWNER_ID,
+            "chise",
+            self.runner,
+            self.typing,
         )
+
+        async def mark_asleep(bot, channel_id, message_id):
+            self.asleep.append((bot, channel_id, message_id))
 
         async def build_body(message, bot, bot_user_id):
             return f"body of {message.id}"
@@ -114,6 +140,11 @@ class HubFixture:
             self.ledgers,
             build_body,
             self.delivery.deliver,
+            self.typing,
+            mark_asleep,
+        )
+        self.events = EventIntake(
+            OWNER_ID, self.store, self.queue, self.delivery.deliver
         )
 
     async def receive(self, message, bot=BOT_NAME):

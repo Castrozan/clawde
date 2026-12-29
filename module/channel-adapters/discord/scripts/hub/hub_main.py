@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import os
 
+from hub.event_intake import EventIntake
 from hub.bot_connection import BotConnection, read_token_when_present
 from hub.command_runner import run_command
 from hub.hub_config import load_hub_config
@@ -16,11 +17,14 @@ from hub.reply_chain import ReplyChain
 from hub.seat_liveness import bots_with_lost_holders, listed_holders
 from hub.seat_release import release_seat
 from hub.seat_store import SeatStore
+from hub.socket_forwarded_bot import SocketForwardedBot
 from hub.socket_paths import bot_socket_path, operator_socket_path
 from hub.socket_server import serve_unix_socket
+from hub.typing_indicators import TypingIndicators
 from message_ledger import MessageLedger
 
 LIVENESS_INTERVAL_SECONDS = 30
+ASLEEP_REACTION = "\N{SLEEPING SYMBOL}"
 
 
 async def run_hub(config_path: str) -> None:
@@ -50,12 +54,24 @@ async def run_hub(config_path: str) -> None:
         return await build_message_body(message, bot, bot_user_id, bot_directories[bot])
 
     intake = MessageIntake(
-        config.owner_id, store, queue, chain, ledgers, build_body, delivery.deliver
+        config.owner_id,
+        store,
+        queue,
+        chain,
+        ledgers,
+        build_body,
+        delivery.deliver,
+        typing,
+        mark_asleep,
     )
-    connections = {
-        bot.name: BotConnection(bot.name, bot_directories[bot.name], intake)
-        for bot in config.bots
-    }
+    events = EventIntake(config.owner_id, store, queue, delivery.deliver)
+    for bot in config.bots:
+        if bot.socket is not None:
+            connections[bot.name] = SocketForwardedBot(bot.name, bot.socket)
+        else:
+            connections[bot.name] = BotConnection(
+                bot.name, bot_directories[bot.name], intake, events
+            )
     operations = HubOperations(store, queue, connections, trigger_delivery)
     tokens = {}
 
@@ -100,11 +116,11 @@ async def run_hub(config_path: str) -> None:
             for bot in bots_with_lost_holders(store, listed):
                 log(f"{bot} holder is gone, freeing the seat")
                 await release_seat(store, connections[bot], bot)
-            for bot in connections:
+            for bot in ledgers:
                 await delivery.deliver(bot)
 
     log(f"serving {len(config.bots)} bots")
-    await asyncio.gather(watch_holders(), *(start_bot(bot) for bot in config.bots))
+    await asyncio.gather(watch_holders(), *(start_bot(bot) for bot in token_bots))
 
 
 def main() -> None:

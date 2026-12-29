@@ -2,12 +2,29 @@ import json
 
 from hub.command_runner import argv_for_machine
 from hub.holder_identity import OPENCODE_HARNESS, Holder
-from hub.message_queue import QueuedMessage
+from hub.message_queue import EVENT_KIND, QueuedMessage
 
 DELIVERY_TIMEOUT_SECONDS = 90
 
 
+def event_delivery_text(message: QueuedMessage) -> str:
+    return "\n".join(
+        [
+            f"Discord event for bot {message.bot}",
+            f"channel: {message.channel_name} ({message.channel_id})",
+            f"caused by: {message.author_name}",
+            f"person id: {message.author_id}",
+            "",
+            message.body,
+            "",
+            f'To speak in that channel: discord say --bot {message.bot} {message.channel_id} "text"',
+        ]
+    )
+
+
 def delivery_text(message: QueuedMessage) -> str:
+    if message.kind == EVENT_KIND:
+        return event_delivery_text(message)
     return "\n".join(
         [
             f"Discord message for bot {message.bot}",

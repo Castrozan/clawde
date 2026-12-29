@@ -6,6 +6,7 @@ from hub.holder_identity import Holder
 from hub.hub_errors import HubError
 from hub.hub_log import log
 from hub.nicknames import apply_nickname
+from hub.seat_settings import HEAR_MENTIONS, normalize_events, normalize_hear
 from hub.message_queue import MessageQueue
 from hub.seat_release import release_seat
 from hub.seat_store import Seat, SeatStore
@@ -16,6 +17,8 @@ def describe_seat(seat: Seat) -> dict:
         "bot": seat.bot,
         "holder": seat.holder.to_dict(),
         "answer": seat.answer,
+        "hear": seat.hear,
+        "events": list(seat.events),
         "since": seat.since,
     }
 
@@ -70,26 +73,48 @@ class HubOperations:
     async def verb_seats(self, request: dict, bound_bot: str | None) -> list:
         seats = {seat.bot: seat for seat in self.store.all_seats()}
         names = [bound_bot] if bound_bot else sorted(self.connections)
-        return [
-            describe_seat(seats[name])
-            if name in seats
-            else {"bot": name, "holder": None}
-            for name in names
-        ]
+        return [self.describe_bot(name, seats.get(name)) for name in names]
+
+    def describe_bot(self, name: str, seat: Seat | None) -> dict:
+        permanent_holder = getattr(self.connections[name], "permanent_holder", None)
+        if permanent_holder:
+            return {"bot": name, "holder": None, "permanent_holder": permanent_holder}
+        return describe_seat(seat) if seat else {"bot": name, "holder": None}
+
+    def refuse_permanent(self, bot: str) -> None:
+        permanent_holder = getattr(self.connections[bot], "permanent_holder", None)
+        if permanent_holder:
+            raise HubError(
+                f"{bot} is held permanently by {permanent_holder},"
+                " so take, free and give do not apply"
+            )
 
     async def verb_take(self, request: dict, bound_bot: str | None) -> dict:
         bot = self.resolve_bot(request, bound_bot)
+        self.refuse_permanent(bot)
         holder = Holder.from_dict(request.get("holder") or {})
         existing = self.store.seat_of(bot)
-        requested_answer = request.get("answer")
         if existing is not None and existing.holder.key() != holder.key():
             raise HubError(f"{bot} is held by {existing.holder.label()}")
+        answer = request.get("answer")
+        hear = request.get("hear")
+        events = request.get("events")
+        settings = {
+            "answer": normalize_answer(answer) if answer else None,
+            "hear": normalize_hear(hear) if hear else None,
+            "events": normalize_events(events) if events is not None else None,
+        }
         if existing is None:
             self.store.take(
-                bot, holder, normalize_answer(requested_answer or ANSWER_ME), {}
+                bot,
+                holder,
+                settings["answer"] or ANSWER_ME,
+                {},
+                settings["hear"] or HEAR_MENTIONS,
+                settings["events"] or (),
             )
-        elif requested_answer:
-            self.store.change_answer(bot, normalize_answer(requested_answer))
+        else:
+            self.store.change_settings(bot, **settings)
         refusals = await self.apply_requested_nickname(bot, request.get("name"))
         self.trigger_delivery(bot)
         return {**describe_seat(self.store.seat_of(bot)), "nickname_refusals": refusals}
@@ -105,11 +130,13 @@ class HubOperations:
 
     async def verb_free(self, request: dict, bound_bot: str | None) -> dict:
         bot = self.resolve_bot(request, bound_bot)
+        self.refuse_permanent(bot)
         seat = await release_seat(self.store, self.connections[bot], bot)
         return {"bot": bot, "freed": seat is not None}
 
     async def verb_give(self, request: dict, bound_bot: str | None) -> dict:
         bot = self.resolve_bot(request, bound_bot)
+        self.refuse_permanent(bot)
         holder = Holder.from_dict(request.get("holder") or {})
         answer = normalize_answer(request.get("answer") or ANSWER_ME)
         await release_seat(self.store, self.connections[bot], bot)
@@ -117,8 +144,14 @@ class HubOperations:
         self.trigger_delivery(bot)
         return describe_seat(self.store.seat_of(bot))
 
+    async def forwarded(self, bot: str, request: dict):
+        forward = getattr(self.connections[bot], "forward", None)
+        return await forward(request) if forward else None
+
     async def verb_reply(self, request: dict, bound_bot: str | None) -> dict:
         bot = self.resolve_bot(request, bound_bot)
+        if hasattr(self.connections[bot], "forward"):
+            return await self.forwarded(bot, request)
         message_id = self.integer_of(request, "message_id")
         channel_id = request.get("channel") or self.queue.channel_of(message_id)
         if channel_id is None:
@@ -127,6 +160,8 @@ class HubOperations:
 
     async def verb_say(self, request: dict, bound_bot: str | None) -> dict:
         bot = self.resolve_bot(request, bound_bot)
+        if hasattr(self.connections[bot], "forward"):
+            return await self.forwarded(bot, request)
         return await self.send(bot, self.integer_of(request, "channel"), request, None)
 
     async def send(
@@ -144,6 +179,8 @@ class HubOperations:
 
     async def verb_react(self, request: dict, bound_bot: str | None) -> dict:
         bot = self.resolve_bot(request, bound_bot)
+        if hasattr(self.connections[bot], "forward"):
+            return await self.forwarded(bot, request)
         message_id = self.integer_of(request, "message_id")
         channel_id = request.get("channel") or self.queue.channel_of(message_id)
         if channel_id is None:
@@ -153,6 +190,8 @@ class HubOperations:
 
     async def verb_call(self, request: dict, bound_bot: str | None):
         bot = self.resolve_bot(request, bound_bot)
+        if hasattr(self.connections[bot], "forward"):
+            return await self.forwarded(bot, request)
         method = str(request.get("method", "")).upper()
         path = str(request.get("path", ""))
         if not method or not path.startswith("/"):

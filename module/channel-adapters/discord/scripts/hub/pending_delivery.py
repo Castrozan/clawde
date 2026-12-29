@@ -3,7 +3,7 @@ import asyncio
 from hub.answer_audience import audience_allows
 from hub.holder_delivery import deliver_to_holder, delivery_text
 from hub.hub_log import log
-from hub.message_queue import DELIVERED, SKIPPED, MessageQueue
+from hub.message_queue import DELIVERED, MESSAGE_KIND, SKIPPED, MessageQueue
 from hub.seat_store import SeatStore
 
 OUT_OF_AUDIENCE_REASON = "author is not in who this seat answers"
@@ -18,6 +18,7 @@ class PendingDelivery:
         owner_id: int,
         local_machine: str,
         run,
+        typing,
     ):
         self.store = store
         self.queue = queue
@@ -25,6 +26,7 @@ class PendingDelivery:
         self.owner_id = owner_id
         self.local_machine = local_machine
         self.run = run
+        self.typing = typing
         self.locks = {bot: asyncio.Lock() for bot in ledgers}
 
     async def deliver(self, bot: str) -> None:
@@ -49,3 +51,5 @@ class PendingDelivery:
                     return
                 self.queue.mark(message.message_id, DELIVERED)
                 self.ledgers[bot].finish(message.message_id)
+                if message.kind == MESSAGE_KIND:
+                    self.typing.start(bot, message.channel_id)

@@ -1,15 +1,18 @@
 import asyncio
-import os
-import shutil
-import tempfile
 
 import discord
-from discord.http import Route
 
-from channel_message.outbound_reply import ReplyAttachmentSplit, send_reply
-from hub.discord_route import split_request_path
-from hub.hub_errors import HubError
+from hub.channel_visibility import channels_visible_to_bot
+from hub.discord_actions import DiscordActions
+from hub.event_reports import (
+    member_report,
+    member_update_report,
+    reaction_report,
+    scheduled_report,
+    voice_report,
+)
 from hub.hub_log import log
+from missed_messages import missed_in_channels
 from reply_choices import (
     chosen_label,
     message_choosing,
@@ -32,33 +35,41 @@ async def read_token_when_present(token_file: str) -> str:
         await asyncio.sleep(TOKEN_POLL_SECONDS)
 
 
-class ReferencingChannel:
-    def __init__(self, channel, reference):
-        self.channel = channel
-        self.reference = reference
-        self.referenced = False
-
-    async def send(self, content=None, **options):
-        if not self.referenced:
-            self.referenced = True
-            options["reference"] = self.reference
-        return await self.channel.send(content, **options)
-
-
-class BotConnection(discord.Client):
-    def __init__(self, bot_name: str, state_directory: str, intake):
+class BotConnection(DiscordActions, discord.Client):
+    def __init__(self, bot_name: str, state_directory: str, intake, events):
         super().__init__(
             intents=discord.Intents.all(),
-            allowed_mentions=discord.AllowedMentions(
-                everyone=False, roles=False, users=True
-            ),
+            allowed_mentions=discord.AllowedMentions.all(),
         )
         self.bot_name = bot_name
         self.state_directory = state_directory
         self.intake = intake
+        self.events = events
+        self.catching_up = asyncio.Lock()
 
     async def on_ready(self) -> None:
         log(f"{self.bot_name} connected as {self.user.id}")
+        await self.catch_up_missed_messages()
+
+    async def on_resumed(self) -> None:
+        await self.catch_up_missed_messages()
+
+    async def catch_up_missed_messages(self) -> None:
+        if self.intake.store.seat_of(self.bot_name) is None:
+            return
+
+        def report(note: str) -> None:
+            log(f"{self.bot_name} {note}")
+
+        async with self.catching_up:
+            channels = await channels_visible_to_bot(self, self.intake.owner_id, report)
+            missed = await missed_in_channels(
+                channels, self.intake.ledgers[self.bot_name], report
+            )
+            if missed:
+                log(f"{self.bot_name} catching up on {len(missed)} missed messages")
+            for message in missed:
+                await self.intake.on_message(self.bot_name, self.user.id, message)
 
     async def on_message(self, message) -> None:
         await self.intake.on_message(self.bot_name, self.user.id, message)
@@ -72,72 +83,51 @@ class BotConnection(discord.Client):
         await interaction.response.edit_message(view=view_offering(labels, label))
         await self.intake.on_message(self.bot_name, self.user.id, choice)
 
-    def guild_ids(self) -> list[int]:
-        return [guild.id for guild in self.guilds]
+    async def report_event(self, report) -> None:
+        await self.events.on_event(self.bot_name, self.user.id, report)
 
-    async def call(self, method: str, path: str, body):
-        route = split_request_path(path)
-        options = {}
-        if body is not None:
-            options["json"] = body
-        if route.query:
-            options["params"] = route.query
-        try:
-            return await self.http.request(
-                Route(method, route.template, **route.parameters), **options
-            )
-        except discord.HTTPException as failure:
-            raise HubError(
-                f"discord answered {failure.status}: {failure.text}",
-                {
-                    "status": failure.status,
-                    "code": failure.code,
-                    "message": failure.text,
-                },
-            ) from failure
+    async def on_voice_state_update(self, member, before, after) -> None:
+        await self.report_event(voice_report(member, before, after))
 
-    async def send(
-        self, channel_id: int, text: str, files: list, choices: list, reply_to
-    ) -> list[str]:
-        try:
-            channel = await self.fetch_channel(channel_id)
-        except discord.HTTPException as failure:
-            raise HubError(
-                f"channel {channel_id} not reachable: {failure.text}"
-            ) from failure
-        if reply_to is not None:
-            channel = ReferencingChannel(
-                channel,
-                discord.MessageReference(
-                    message_id=reply_to, channel_id=channel_id, fail_if_not_exists=False
-                ),
+    async def report_reaction(self, payload, added: bool) -> None:
+        channel = self.get_channel(payload.channel_id)
+        member = getattr(payload, "member", None)
+        await self.report_event(
+            reaction_report(
+                payload,
+                added,
+                str(member) if member else f"user {payload.user_id}",
+                bool(member and member.bot),
+                getattr(channel, "name", None) or str(payload.channel_id),
             )
-        notes = []
-        upload_directory = tempfile.mkdtemp(
-            prefix="outgoing-", dir=self.state_directory
         )
-        try:
-            paths = []
-            for position, (name, data) in enumerate(files):
-                path = os.path.join(
-                    upload_directory, f"{position}-{os.path.basename(name)}"
-                )
-                with open(path, "wb") as handle:
-                    handle.write(data)
-                paths.append(path)
-            await send_reply(
-                channel,
-                ReplyAttachmentSplit(text, paths, []),
-                notes.append,
-                choices=choices,
-            )
-        finally:
-            shutil.rmtree(upload_directory, ignore_errors=True)
-        return notes
 
-    async def react(self, channel_id: int, message_id: int, emoji: str) -> None:
-        channel = await self.fetch_channel(channel_id)
-        try:
-            await channel.get_partial_message(message_id).add_reaction(emoji)
-        except discord.HTTPException as failure:
-            raise HubError(f"reaction refused: {failure.text}") from failure
+    async def on_raw_reaction_add(self, payload) -> None:
+        await self.report_reaction(payload, True)
+
+    async def on_raw_reaction_remove(self, payload) -> None:
+        await self.report_reaction(payload, False)
+
+    async def on_member_join(self, member) -> None:
+        await self.report_event(member_report("joined", member))
+
+    async def on_member_remove(self, member) -> None:
+        await self.report_event(member_report("left", member))
+
+    async def on_member_update(self, before, after) -> None:
+        await self.report_event(member_update_report(before, after))
+
+    async def on_scheduled_event_create(self, event) -> None:
+        await self.report_event(scheduled_report("created", event))
+
+    async def on_scheduled_event_update(self, before, after) -> None:
+        await self.report_event(scheduled_report("updated", after))
+
+    async def on_scheduled_event_delete(self, event) -> None:
+        await self.report_event(scheduled_report("deleted", event))
+
+    async def on_scheduled_event_user_add(self, event, user) -> None:
+        await self.report_event(scheduled_report("joined", event, user))
+
+    async def on_scheduled_event_user_remove(self, event, user) -> None:
+        await self.report_event(scheduled_report("left", event, user))

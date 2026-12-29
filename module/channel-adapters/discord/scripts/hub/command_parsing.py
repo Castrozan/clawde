@@ -5,7 +5,7 @@ from hub.hub_errors import HubError
 COMMON_OPTIONS = ("--bot", "--host")
 VERB_OPTIONS = {
     "seats": (),
-    "take": ("--answer", "--name"),
+    "take": ("--answer", "--name", "--hear", "--events"),
     "free": (),
     "give": ("--answer",),
     "reply": ("--file", "--choice"),
@@ -28,7 +28,8 @@ MINIMUM_WORDS = {
 }
 USAGE = """usage: discord [--bot BOT] [--host HOST] VERB ...
   seats
-  take BOT [--answer me|everyone|IDS] [--name NAME]
+  take BOT [--answer me|everyone|IDS] [--name NAME] [--hear mentions|all]
+       [--events voice,reactions,members,scheduled]
   free BOT
   give BOT SESSION [--answer me|everyone|IDS]
   reply ID TEXT... [--file PATH]... [--choice LABEL]...

@@ -1,3 +1,4 @@
+import datetime
 import sys
 import types
 
@@ -12,6 +13,22 @@ class StubDiscordHTTPException(StubDiscordException):
 
 class StubDiscordNotFound(StubDiscordHTTPException):
     pass
+
+
+def utcnow_for_stub():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+class StubMessageReference:
+    def __init__(self, **fields):
+        self.fields = fields
+
+
+class StubRoute:
+    def __init__(self, method, path, **parameters):
+        self.method = method
+        self.path = path
+        self.parameters = parameters
 
 
 class StubDiscordFile:
@@ -56,6 +73,11 @@ def install_discord_stub():
     discord_stub.app_commands = types.ModuleType("discord.app_commands")
     discord_stub.app_commands.CommandTree = object
     discord_stub.app_commands.Command = object
+    discord_stub.MessageReference = StubMessageReference
+    discord_stub.http = types.ModuleType("discord.http")
+    discord_stub.http.Route = StubRoute
+    discord_stub.utils = types.SimpleNamespace(utcnow=utcnow_for_stub)
+    sys.modules["discord.http"] = discord_stub.http
     sys.modules["discord"] = discord_stub
     sys.modules["discord.app_commands"] = discord_stub.app_commands
     return discord_stub

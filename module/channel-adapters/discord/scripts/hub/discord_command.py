@@ -20,12 +20,18 @@ def format_seats(seats: list[dict]) -> str:
     lines = []
     for seat in seats:
         holder = seat["holder"]
+        if seat.get("permanent_holder"):
+            lines.append(
+                f"{seat['bot']}\theld permanently by {seat['permanent_holder']}"
+            )
+            continue
         if holder is None:
             lines.append(f"{seat['bot']}\tfree")
             continue
         lines.append(
             f"{seat['bot']}\t{holder['name']}@{holder['machine']}"
             f" ({holder['harness']})\tanswers {seat['answer']}"
+            f"\thears {seat['hear']}\tevents {','.join(seat['events']) or 'none'}"
         )
     return "\n".join(lines)
 
