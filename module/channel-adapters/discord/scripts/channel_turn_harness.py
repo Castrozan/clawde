@@ -1,8 +1,11 @@
+import os
+
 from active_harness import (
     active_harness_name_for_launch_config,
     read_launch_config,
     runtime_root_directory_from_launch_config_path,
 )
+from channel_turn import session
 from channel_turn.result import ChannelTurnResult
 from harness_failover import failover_rotation, harness_for_next_launch
 from harness_productivity_record import (
@@ -13,6 +16,18 @@ from harness_productivity_record import (
 )
 
 ONE_SHOT_TURN_COMMANDS_LAUNCH_CONFIG_KEY = "harness_one_shot_turn_commands"
+
+
+def fingerprint_of_the_agent_instructions(
+    launch_config_path: str, agent_name: str
+) -> str | None:
+    return session.fingerprint_of_the_instructions(
+        os.path.join(
+            runtime_root_directory_from_launch_config_path(launch_config_path),
+            "instructions",
+            f"{agent_name}.md",
+        )
+    )
 
 
 def resolve_active_one_shot_turn_command(

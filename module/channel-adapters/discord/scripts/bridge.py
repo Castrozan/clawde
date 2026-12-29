@@ -21,6 +21,7 @@ from hub.recent_message_channels import NoSeats, RecentMessageChannels
 from hub.socket_server import serve_unix_socket
 from channel_message.inbound_context import prompt_with_discord_message_context
 from channel_turn_harness import (
+    fingerprint_of_the_agent_instructions,
     harness_for_next_channel_turn,
     harnesses_that_can_rescue_a_turn,
     record_channel_turn_result,
@@ -403,6 +404,9 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                 channel_identifier,
                 self.sandbox,
                 self.conversations.in_channel(channel_identifier).running_turn,
+                fingerprint_of_the_agent_instructions(
+                    self.launch_config_path, self.agent_name
+                ),
             )
 
         result = run(prompt, self.daily_session_rotation)

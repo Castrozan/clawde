@@ -123,3 +123,31 @@ def test_a_conversation_the_harness_named_is_resumed_by_that_name(tmp_path):
     second = harness_turn.run_one_turn(command, str(tmp_path), state_directory, "again")
     assert first.reply != "named"
     assert second.reply == "named"
+
+
+def test_changed_instructions_start_a_fresh_conversation(tmp_path):
+    state_directory = str(tmp_path / "state")
+    command = 'printf \'{"action":"reply","text":"%s"}\' "$CLAWDE_CHANNEL_SESSION_IDENTIFIER" > "$CLAWDE_CHANNEL_REPLY_FILE"'
+
+    def identifier_of_a_turn(fingerprint):
+        return harness_turn.run_one_turn(
+            command,
+            str(tmp_path),
+            state_directory,
+            "hello",
+            instructions_fingerprint=fingerprint,
+        ).reply
+
+    first = identifier_of_a_turn("old character")
+    assert identifier_of_a_turn("old character") == first
+    second = identifier_of_a_turn("new character")
+    assert second != first
+    assert identifier_of_a_turn("new character") == second
+
+
+def test_a_conversation_without_recorded_instructions_starts_over(tmp_path):
+    state_directory = str(tmp_path / "state")
+    session.write_channel_session_identifier(state_directory, "from-before")
+    session.remember_that_a_turn_completed(state_directory)
+    session.rotate_the_channel_session_if_needed(state_directory, False, "character")
+    assert session.read_channel_session_identifier(state_directory) is None

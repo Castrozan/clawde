@@ -49,10 +49,11 @@ def run_one_turn(
     channel_identifier: str = "",
     sandbox: TurnSandbox | None = None,
     running_turn: RunningTurn | None = None,
+    instructions_fingerprint: str | None = None,
 ) -> ChannelTurnResult:
     running_turn = running_turn or RunningTurn()
     session.rotate_the_channel_session_if_needed(
-        state_directory, daily_session_rotation
+        state_directory, daily_session_rotation, instructions_fingerprint
     )
     session_identifier = session.read_channel_session_identifier(state_directory)
     resuming = (
@@ -112,6 +113,9 @@ def run_one_turn(
     if named_by_the_harness is not None:
         session.write_channel_session_identifier(state_directory, named_by_the_harness)
     session.remember_that_a_turn_completed(state_directory)
+    session.write_channel_session_instructions(
+        state_directory, instructions_fingerprint
+    )
     session.write_channel_session_last_turn_date(
         state_directory, time.strftime("%Y-%m-%d")
     )
