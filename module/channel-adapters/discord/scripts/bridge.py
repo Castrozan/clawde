@@ -78,9 +78,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         intents.message_content = True
         super().__init__(
             intents=intents,
-            allowed_mentions=discord.AllowedMentions(
-                everyone=False, roles=False, users=True
-            ),
+            allowed_mentions=discord.AllowedMentions.all(),
         )
         self.agent_name = agent_name
         self.launch_config_path = launch_config_path
