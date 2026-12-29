@@ -319,6 +319,34 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             message_is_addressed_to_bot(message, self.user.id),
         ) and not self.is_silenced_by_mute(message)
 
+    def is_direct_talk(self, message: discord.Message) -> bool:
+        if self.moment_engine is None:
+            return True
+        if message.guild is None or message_is_addressed_to_bot(message, self.user.id):
+            return True
+        return self.moment_engine.in_exchange(message.channel.id, message.author.id)
+
+    def is_woken_by(self, message: discord.Message) -> bool:
+        if self.moment_engine is None or message.guild is None:
+            return True
+        return self.is_direct_talk(message) or (
+            self.moment_engine.wakes_for_an_uninvited_line(message.guild.id)
+        )
+
+    def note_answer_for_energy(
+        self,
+        message: discord.Message,
+        was_direct_talk: bool,
+        first_message: discord.Message | None,
+    ) -> None:
+        if self.moment_engine is None or message.guild is None or first_message is None:
+            return
+        self.moment_engine.note_answered(message.channel.id, message.author.id)
+        if not was_direct_talk:
+            self.moment_engine.note_spoken(
+                message.guild.id, message.channel.id, first_message.id
+            )
+
     def is_silenced_by_mute(self, message: discord.Message) -> bool:
         return self.mute is not None and self.mute.silences(message.author.id)
 
@@ -343,19 +371,20 @@ class AgentBridgeClient(DiscordActions, discord.Client):
 
     async def deliver_answer(
         self, message: discord.Message, reply: str, choices: tuple[str, ...] = ()
-    ) -> None:
+    ) -> discord.Message | None:
         split = split_reply_into_text_and_attachments(reply, self.workspace_directory)
         for refused_path in split.refused_paths:
             log(self.agent_name, f"refused to attach {refused_path}")
         try:
-            await send_reply(
+            first_message = await send_reply(
                 message.channel, split, lambda note: log(self.agent_name, note), choices
             )
         except discord.HTTPException as failure:
             log(self.agent_name, f"cannot deliver to {message.id}: {failure}")
             await self.give_up_on(message)
-            return
+            return None
         self.ledger.finish(message.id)
+        return first_message
 
     def run_turn_on_harness(
         self,
@@ -526,6 +555,11 @@ class AgentBridgeClient(DiscordActions, discord.Client):
     async def answer_claimed_message(self, message: discord.Message) -> None:
         conversation = self.conversations.in_channel(str(message.channel.id))
         async with conversation.lock:
+            if not self.is_woken_by(message):
+                log(self.agent_name, f"message {message.id} left alone: no energy")
+                self.ledger.finish(message.id)
+                return
+            was_direct_talk = self.is_direct_talk(message)
             async with message.channel.typing(), self.conversations.reply_slots:
                 self.ledger.begin_turn(message.id)
                 active_harness_name, one_shot_turn_command = self.next_turn_command()
@@ -576,7 +610,10 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                 self.ledger.finish(message.id)
                 return
             self.ledger.record_answer(message.id, result.reply)
-            await self.deliver_answer(message, result.reply, result.choices)
+            first_message = await self.deliver_answer(
+                message, result.reply, result.choices
+            )
+            self.note_answer_for_energy(message, was_direct_talk, first_message)
 
 
 def parse_arguments() -> argparse.Namespace:
