@@ -40,8 +40,18 @@ async def run_hub(config_path: str) -> None:
     ledgers = {
         name: MessageLedger(directory) for name, directory in bot_directories.items()
     }
+    token_bots = [bot for bot in config.bots if bot.token_file is not None]
+    connections = {}
+
+    async def show_typing(bot, channel_id):
+        await connections[bot].call("POST", f"/channels/{channel_id}/typing", None)
+
+    async def mark_asleep(bot, channel_id, message_id):
+        await connections[bot].react(channel_id, message_id, ASLEEP_REACTION)
+
+    typing = TypingIndicators(show_typing)
     delivery = PendingDelivery(
-        store, queue, ledgers, config.owner_id, config.machine, run_command
+        store, queue, ledgers, config.owner_id, config.machine, run_command, typing
     )
     background_tasks = set()
 
