@@ -17,10 +17,16 @@ let
   hubConfigFile = pkgs.writeText "discord-hub-config.json" (
     builtins.toJSON {
       owner_id = cfg.ownerId;
-      bots = map (bot: {
-        inherit (bot) name;
-        token_file = "${homeDir}/.secrets/${bot.tokenSecretName}";
-      }) cfg.bots;
+      bots = map (
+        bot:
+        {
+          inherit (bot) name;
+        }
+        // lib.optionalAttrs (bot.tokenSecretName != null) {
+          token_file = "${homeDir}/.secrets/${bot.tokenSecretName}";
+        }
+        // lib.optionalAttrs (bot.socket != null) { inherit (bot) socket; }
+      ) cfg.bots;
       state_directory = hubStateDirectory;
       socket_directory = hubSocketDirectory;
       bot_reply_limit = cfg.botReplyLimit;
@@ -32,14 +38,10 @@ let
     exec ${hubPythonEnvironment}/bin/python3 -P -m hub.hub_main --config ${hubConfigFile}
   '';
 
-  discordCommand = pkgs.writeShellScriptBin "discord" ''
-    export PYTHONPATH=${hubScriptsDirectory}
-    export DISCORD_HUB_OPERATOR_SOCKET="''${DISCORD_HUB_OPERATOR_SOCKET:-${operatorSocketPath}}"
-    ${lib.optionalString (cfg.remoteHost != null) ''
-      export DISCORD_HUB_HOST="''${DISCORD_HUB_HOST:-${cfg.remoteHost}}"
-    ''}
-    exec ${pkgs.python312}/bin/python3 -P -m hub.discord_command "$@"
-  '';
+  discordCommand = import ./discord-command.nix {
+    inherit pkgs lib operatorSocketPath;
+    inherit (cfg) remoteHost;
+  };
 
   commandIsWanted = cfg.enable || cfg.remoteHost != null;
 in
@@ -60,8 +62,14 @@ in
               description = "Name agents use for this bot in discord commands.";
             };
             tokenSecretName = lib.mkOption {
-              type = lib.types.str;
-              description = "Name of the decrypted secret file in ~/.secrets/ that holds this bot's token.";
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Name of the decrypted secret file in ~/.secrets/ that holds this bot's token. The hub then runs the bot itself.";
+            };
+            socket = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Unix socket of a bridge that already runs this bot and holds it permanently. The hub then forwards say, reply, react and call to it and holds no token.";
             };
           };
         }
@@ -92,6 +100,10 @@ in
         {
           assertion = cfg.bots != [ ];
           message = "clawde.discordHub.bots must list at least one bot when the hub is enabled.";
+        }
+        {
+          assertion = lib.all (bot: (bot.tokenSecretName == null) != (bot.socket == null)) cfg.bots;
+          message = "Each clawde.discordHub.bots entry needs exactly one of tokenSecretName and socket.";
         }
         {
           assertion = pkgs.stdenv.hostPlatform.isLinux;

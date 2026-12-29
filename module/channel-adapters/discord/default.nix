@@ -17,10 +17,20 @@ let
 
   discordAdapterInstructions = builtins.readFile ./instructions/discord-runtime.md;
   discordSidecarAdapterInstructions = builtins.readFile ./instructions/discord-runtime-sidecar.md;
-  discordToolInstructions = builtins.readFile ./instructions/discord-tools.md;
+
+  discordCommand = import ./discord-command.nix {
+    inherit pkgs lib;
+    operatorSocketPath = "${homeDir}/.local/state/discord-hub/sockets/operator.sock";
+    remoteHost = null;
+  };
 
   bridge = import ./bridge.nix {
-    inherit pkgs lib homeDir;
+    inherit
+      pkgs
+      lib
+      homeDir
+      discordCommand
+      ;
     inherit (cfg) harnesses;
   };
   inherit (bridge)
@@ -28,18 +38,6 @@ let
     discordChannelEnvDirectoryFor
     discordBridgeProcessMatchPatternFor
     discordBridgeCommandFor
-    ;
-
-  inherit
-    (import ./tools {
-      inherit
-        pkgs
-        lib
-        homeDir
-        discordChannelEnvDirectoryFor
-        ;
-    })
-    discordToolServersFor
     ;
 
   updateClaudePluginsMarketplace = pkgs.writeShellScript "update-claude-plugins-marketplace" ''
@@ -94,15 +92,6 @@ in
                 default = "auto";
                 description = "How the Discord channel is carried for this agent. 'auto' embeds when the harness serves discord in-process (claude plugin) and bridges through the sidecar one-shot turn otherwise (codex, opencode). 'embedded' forces the in-process plugin and 'sidecar' forces the bridge; forcing a transport the harness cannot provide fails a build-time assertion. Exactly one Discord client exists per bot token: a sidecar agent never also launches the plugin.";
               };
-              tools = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
-                default = [ ];
-                example = [
-                  "discord_get_messages"
-                  "discord_add_reaction"
-                ];
-                description = "Discord tools the agent may call while it answers a message, by the names listed at https://github.com/otnc/discord-mcp-cli/blob/main/docs/tools.md. They reach only the channel of that message, or the agent's allowed channels outside a channel turn. Empty gives none. Needs the sidecar transport, and makes the agent's MCP set strict like mcpServers does.";
-              };
               sandbox = {
                 enable = lib.mkEnableOption "running each sidecar turn in a sandbox that sees only its workspace, its harness's own files and the paths listed here. Its network reaches the internet but no private address and no service of this machine. Needs Linux and the sidecar transport";
                 reachableLoopbackPorts = lib.mkOption {
@@ -155,11 +144,8 @@ in
         agent:
         if discordTransportForAgent agent == "sidecar" then
           discordSidecarAdapterInstructions
-          + lib.optionalString (agent.channel.discord.tools != [ ]) discordToolInstructions
         else
           discordAdapterInstructions;
-
-      toolServersFor = discordToolServersFor;
 
       launchFlags =
         agent:
@@ -230,8 +216,11 @@ in
           ...
         }:
         let
+          tokenFileInStateDirectory = "${discordChannelEnvDirectoryFor name}/.env";
           secretInjectionLine =
-            if agent.channel.discord.botTokenSecretName != null then
+            if discordTransportForAgent agent == "sidecar" then
+              "rm -f ${lib.escapeShellArg tokenFileInStateDirectory}"
+            else if agent.channel.discord.botTokenSecretName != null then
               "${injectOneSecretScript} ${lib.escapeShellArg "${secretsDirectory}/${agent.channel.discord.botTokenSecretName}"} ${lib.escapeShellArg (discordChannelEnvDirectoryFor name)} DISCORD_BOT_TOKEN"
             else
               "";

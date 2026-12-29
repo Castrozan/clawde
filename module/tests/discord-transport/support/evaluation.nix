@@ -69,7 +69,7 @@ let
       lifetime,
       dailySessionRotation ? false,
       mcpServers ? null,
-      tools ? [ ],
+      sandboxEnable ? false,
     }:
     {
       type = "generic";
@@ -78,7 +78,8 @@ let
       inherit dailySessionRotation;
       channel.type = "discord";
       channel.discord = {
-        inherit transport tools;
+        inherit transport;
+        sandbox.enable = sandboxEnable;
         sidecarLifetime = lifetime;
         botTokenSecretName = "fixture-discord-token";
       };

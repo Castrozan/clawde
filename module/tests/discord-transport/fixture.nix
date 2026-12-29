@@ -1,5 +1,6 @@
 {
   pkgs,
+  linuxPkgs,
   lib,
   module,
 }:
@@ -78,22 +79,40 @@ let
     };
   });
 
-  evaluatedWithTools =
-    transport:
-    evaluatedFor (discordAgentConfig {
-      harness = "claude";
-      inherit transport;
-      lifetime = "service";
-      tools = [ "discord_get_messages" ];
-    });
-  sidecarWithTools = evaluatedWithTools "sidecar";
-  toolServerFor =
-    harnessName:
-    (sidecarWithTools.config.clawde.channelAdapters.discord.toolServersFor {
+  linuxEvaluation = import ./support/evaluation.nix {
+    pkgs = linuxPkgs;
+    inherit lib module;
+  };
+  sandboxedEvaluated = linuxEvaluation.evaluatedFor (discordAgentConfig {
+    harness = "codex";
+    transport = "sidecar";
+    lifetime = "service";
+    sandboxEnable = true;
+  });
+  fixtureHomeDirectory = "/home/fixture-user";
+  fixtureWorkspaceDirectory = "${fixtureHomeDirectory}/clawde/fixture-agent";
+  sandboxBridge = import ../../channel-adapters/discord/bridge.nix {
+    pkgs = linuxPkgs;
+    inherit lib;
+    homeDir = fixtureHomeDirectory;
+    harnesses = sandboxedEvaluated.config.clawde.harnesses;
+    discordCommand = linuxPkgs.hello;
+  };
+  sandboxSpecificationText = builtins.toJSON (
+    sandboxBridge.sandboxSpecificationAttributesFor {
       name = "fixture-agent";
-      inherit harnessName;
-      agent = sidecarWithTools.config.clawde.agents.fixture-agent;
-    }).discord;
+      agent = sandboxedEvaluated.config.clawde.agents.fixture-agent;
+      workspaceDirectory = fixtureWorkspaceDirectory;
+    }
+  );
+  activationScriptFor =
+    evaluated:
+    evaluated.config.clawde.channelAdapters.discord.agentActivationScriptFor {
+      name = "fixture-agent";
+      agent = evaluated.config.clawde.agents.fixture-agent;
+      workspaceDirectory = fixtureWorkspaceDirectory;
+      harnessBinary = "fixture";
+    };
 
   claudeAutoSidecarProcess = builtins.head (sidecarProcessesFor claudeAutoEvaluated);
   claudeSidecarProcess = builtins.head (sidecarProcessesFor claudeSidecarEvaluated);
@@ -139,33 +158,35 @@ in
     (assertion "sidecar-strict-mcp-permitted" "true" (
       stringify ((failedAssertionMessagesFor claudeSidecarWithMcpEvaluated) == [ ])
     ))
-    (assertion "embedded-tools-rejected" "true" (
-      stringify (
-        lib.any (message: builtins.match ".*discord.tools.*" message != null) (
-          failedAssertionMessagesFor (evaluatedWithTools "embedded")
-        )
-      )
+    (assertContains "sidecar-instructions-explain-the-discord-command" "discord call" (
+      instructionsFor claudeSidecarEvaluated
     ))
-    (assertion "sidecar-tools-permitted" "true" (
-      stringify (failedAssertionMessagesFor sidecarWithTools == [ ])
-    ))
-    (assertContains "claude-turn-loads-only-declared-tool-servers" "--strict-mcp-config" (
-      oneShotTurnCommandFor sidecarWithTools "claude"
-    ))
-    (assertion "codex-forwards-the-channel-to-its-tool-server" "CLAWDE_CHANNEL_IDENTIFIER" (
-      lib.concatStrings (toolServerFor "codex").env_vars
-    ))
-    (assertContains "codex-strict-tools-drop-account-apps" "\"apps\":false"
-      (evaluatedFor (discordAgentConfig {
-        harness = "codex";
-        transport = "sidecar";
-        lifetime = "service";
-        tools = [ "discord_get_messages" ];
-      })).config.home.file."clawde/harness-home/codex/fixture-agent-channel/config.toml".source.value
+    (assertContains "sidecar-bridge-serves-its-hub-socket" "--hub-socket" claudeSidecarProcess.command)
+    (assertContains "sidecar-turns-find-the-hub-socket" "DISCORD_HUB_SOCKET="
+      claudeSidecarProcess.command
     )
-    (assertion "opencode-tool-server-is-local" "local" (toolServerFor "opencode").type)
-    (assertContains "tools-explained-to-the-agent" "discord-tools" (instructionsFor sidecarWithTools))
-    (assertLacks "no-tools-no-explanation" "discord-tools" (instructionsFor claudeSidecarEvaluated))
+    (assertLacks "sandbox-specification-holds-no-bot-token-path" "fixture-discord-token"
+      sandboxSpecificationText
+    )
+    (assertLacks "sandbox-specification-holds-no-secrets-directory" "/.secrets"
+      sandboxSpecificationText
+    )
+    (assertContains "sandbox-specification-keeps-the-state-directory-with-the-hub-socket"
+      "${fixtureHomeDirectory}/.claude/channels/discord/fixture-agent"
+      sandboxSpecificationText
+    )
+    (assertContains "sandbox-specification-keeps-the-workspace" fixtureWorkspaceDirectory
+      sandboxSpecificationText
+    )
+    (assertLacks "sidecar-activation-does-not-copy-the-token" "fixture-discord-token" (
+      activationScriptFor claudeSidecarEvaluated
+    ))
+    (assertContains "sidecar-activation-removes-an-old-token-copy" "rm -f" (
+      activationScriptFor claudeSidecarEvaluated
+    ))
+    (assertContains "embedded-activation-still-injects-the-token" "fixture-discord-token" (
+      activationScriptFor claudeAutoEvaluated
+    ))
     (assertion "auto-claude-sidecar-enabled" "false" (stringify claudeAutoSidecarProcess.enabled))
     (assertion "auto-claude-sidecar-lifetime" "agent" claudeAutoSidecarProcess.lifetime)
     (assertContains "auto-claude-keeps-plugin-launch-flags"

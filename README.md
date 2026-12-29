@@ -123,11 +123,12 @@ When a turn fails, the bridge answers the same message on the next harness of
 `harnessFallbackChain`, and after three failures in a row it stays there for a day. A turn
 that ran out of time is not repeated, because it may already have acted.
 
-`channel.discord.tools` gives a sidecar agent Discord tools from
-[discord-mcp](https://github.com/otnc/discord-mcp-cli), such as `discord_get_messages`,
-`discord_add_reaction` and `discord_edit_message`. The agent gets only the tools you list,
-and during a turn they reach only the channel of the message being answered, so nobody can
-use the agent to read a channel they are not in.
+A sidecar agent's bridge also serves a Unix socket for its own bot, and every turn gets the
+`discord` command with `DISCORD_HUB_SOCKET` pointing at it. The command sends and reacts, and
+`discord call METHOD PATH [JSON]` sends any Discord request as that bot, with Discord's own
+permissions as the only limit. The bot token never enters the turn sandbox: the socket is the
+only way a turn reaches the bot. `take`, `free` and `give` are refused there, because a bridge
+holds its bot permanently.
 
 The bridge records every message before it answers. After a restart, a crash or a lost connection it finishes what was
 interrupted and answers what it missed: up to 12 hours back, 20 messages per channel and 30 in all.
@@ -157,6 +158,22 @@ may wake an on-demand pane for A2A, but Discord delivery never depends on that p
 The default transport is `"auto"`: claude agents embed through the plugin, codex and
 opencode agents bridge through the sidecar, and `sidecarLifetime` defaults to `"agent"`,
 stopping the bridge whenever the wrapper is dormant.
+
+### Discord hub
+
+`clawde.discordHub.enable` runs one user service that connects every listed bot and lends each
+bot to a running agent session. `ownerId` names the person a seat answers by default, `bots`
+lists entries with either `tokenSecretName` (the hub runs the bot) or `socket` (a bridge such as
+a sidecar agent's already runs it and holds it permanently; the hub forwards say, reply, react and
+call to it), `botReplyLimit` stops endless loops between bots (0 for none), and `remoteHost` makes
+the `discord` command on other machines run itself on the hub's host over ssh. The command is
+installed whenever the hub or `remoteHost` is set.
+
+`discord seats`, `take BOT [--answer me|everyone|IDS] [--name NAME] [--hear mentions|all]
+[--events voice,reactions,members,scheduled]`, `free BOT`, `give BOT SESSION`, `reply ID TEXT...
+[--file PATH]`, `say CHANNEL TEXT...`, `react ID EMOJI` and `call METHOD PATH [JSON]` work the same on
+every machine. A holder that `a2a list` or OpenCode no longer shows loses its seat after two checks
+in a row, its nickname is restored, and its unanswered messages wait for the next holder.
 
 ## Outputs
 

@@ -50,6 +50,7 @@ forAllSystems (
     pythonForUnitTests = pkgs.python312.withPackages (pythonPackages: [ pythonPackages.pytest ]);
     discordTransportFixture = import ../module/tests/discord-transport/fixture.nix {
       inherit pkgs lib;
+      linuxPkgs = nixpkgs.legacyPackages.x86_64-linux;
       module = self.homeManagerModules.clawde;
     };
     claudeWorkspaceSettings =
