@@ -16,6 +16,7 @@ from harness_productivity_record import (
 )
 
 ONE_SHOT_TURN_COMMANDS_LAUNCH_CONFIG_KEY = "harness_one_shot_turn_commands"
+OPEN_SESSION_COMMANDS_LAUNCH_CONFIG_KEY = "harness_open_session_commands"
 
 
 def fingerprint_of_the_agent_instructions(
@@ -38,6 +39,18 @@ def resolve_active_one_shot_turn_command(
         launch_config, launch_config_path
     )
     commands = launch_config.get(ONE_SHOT_TURN_COMMANDS_LAUNCH_CONFIG_KEY)
+    if not isinstance(commands, dict):
+        return active_harness_name, None
+    command = commands.get(active_harness_name)
+    return active_harness_name, command if isinstance(command, str) else None
+
+
+def resolve_open_session_command(launch_config_path: str) -> tuple[str, str | None]:
+    launch_config = read_launch_config(launch_config_path)
+    active_harness_name = active_harness_name_for_launch_config(
+        launch_config, launch_config_path
+    )
+    commands = launch_config.get(OPEN_SESSION_COMMANDS_LAUNCH_CONFIG_KEY)
     if not isinstance(commands, dict):
         return active_harness_name, None
     command = commands.get(active_harness_name)

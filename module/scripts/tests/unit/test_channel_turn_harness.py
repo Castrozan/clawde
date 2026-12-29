@@ -23,6 +23,11 @@ LAUNCH_CONFIG = {
         "codex": "codex-one-shot",
         "opencode": "opencode-one-shot",
     },
+    "harness_open_session_commands": {
+        "claude": None,
+        "codex": "codex-open-session",
+        "opencode": None,
+    },
 }
 
 
@@ -126,3 +131,32 @@ def test_productivity_record_rebegins_when_the_active_harness_changes(tmp_path):
     record = read_harness_productivity_record(str(record_path))
     assert record["harness"] == "opencode"
     assert record["consecutive_unproductive_turns"] == 0
+
+
+def test_the_open_session_command_follows_the_active_harness(tmp_path):
+    launch_config_path = deploy_launch_config(tmp_path, LAUNCH_CONFIG)
+    write_harness_override(tmp_path, "codex")
+    harness_name, command = channel_turn_harness.resolve_open_session_command(
+        launch_config_path
+    )
+    assert harness_name == "codex"
+    assert command == "codex-open-session"
+
+
+def test_a_harness_without_an_app_server_has_no_open_session_command(tmp_path):
+    launch_config_path = deploy_launch_config(tmp_path, LAUNCH_CONFIG)
+    harness_name, command = channel_turn_harness.resolve_open_session_command(
+        launch_config_path
+    )
+    assert harness_name == "claude"
+    assert command is None
+
+
+def test_a_launch_config_without_open_session_commands_resolves_to_none(tmp_path):
+    older_launch_config = {
+        key: value
+        for key, value in LAUNCH_CONFIG.items()
+        if key != "harness_open_session_commands"
+    }
+    launch_config_path = deploy_launch_config(tmp_path, older_launch_config)
+    assert channel_turn_harness.resolve_open_session_command(launch_config_path)[1] is None

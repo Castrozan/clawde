@@ -151,6 +151,7 @@ in
         buildLaunchCommandFor
         buildRunOnceCommandFor
         buildOneShotTurnCommandFor
+        buildOpenSessionCommandFor
         workspaceFilesFor
         agentActivationScriptFor
         ;

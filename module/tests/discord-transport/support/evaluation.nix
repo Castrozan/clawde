@@ -153,7 +153,11 @@ let
 
   oneShotTurnCommandFor =
     evaluated: harnessName:
-    commandValueFor "harness_one_shot_turn_commands" "harness_runtime_profiles" evaluated harnessName;
+    commandValueFor "harness_one_shot_turn_commands" "harness_open_session_commands" evaluated harnessName;
+
+  openSessionCommandFor =
+    evaluated: harnessName:
+    commandValueFor "harness_open_session_commands" "harness_runtime_profiles" evaluated harnessName;
 
   settingsTextFor =
     evaluated:
@@ -178,6 +182,7 @@ in
     discordAgentConfig
     harnessLaunchCommandFor
     oneShotTurnCommandFor
+    openSessionCommandFor
     settingsTextFor
     instructionsFor
     sidecarProcessesFor

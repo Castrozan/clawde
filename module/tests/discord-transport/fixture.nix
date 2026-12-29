@@ -17,6 +17,7 @@ let
     discordAgentConfig
     harnessLaunchCommandFor
     oneShotTurnCommandFor
+    openSessionCommandFor
     settingsTextFor
     instructionsFor
     sidecarProcessesFor
@@ -137,6 +138,7 @@ let
   claudeAutoLaunchCommand = harnessLaunchCommandFor claudeAutoEvaluated "claude";
   codexLaunchCommand = harnessLaunchCommandFor codexSidecarEvaluated "codex";
   claudeSidecarOneShotCommand = oneShotTurnCommandFor claudeSidecarEvaluated "claude";
+  codexOpenSessionCommand = openSessionCommandFor codexSidecarEvaluated "codex";
 in
 {
   inherit
@@ -170,6 +172,9 @@ in
     (assertion "sidecar-strict-mcp-permitted" "true" (
       stringify ((failedAssertionMessagesFor claudeSidecarWithMcpEvaluated) == [ ])
     ))
+    (assertContains "codex-open-session-starts-the-app-server" "app-server" codexOpenSessionCommand)
+    (assertContains "codex-open-session-uses-the-channel-home" "CODEX_HOME=" codexOpenSessionCommand)
+    (assertLacks "codex-open-session-takes-no-prompt" "CLAWDE_CHANNEL_PROMPT" codexOpenSessionCommand)
     (assertContains "sidecar-instructions-explain-the-discord-command" "discord call" (
       instructionsFor claudeSidecarEvaluated
     ))

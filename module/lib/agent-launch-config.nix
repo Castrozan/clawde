@@ -69,12 +69,32 @@ let
         }
     );
 
+  openSessionCommandByHarnessName =
+    name:
+    lib.genAttrs (eligibleHarnessNamesFor name) (
+      harnessName:
+      let
+        agentOnHarness = effectiveAgentForHarnessName name harnessName;
+        harness = getHarnessFor agentOnHarness;
+      in
+      if harness.buildOpenSessionCommandFor == null then
+        null
+      else
+        harness.buildOpenSessionCommandFor {
+          inherit name;
+          agent = agentOnHarness;
+          workspaceDirectory = agentWorkspaceDirectory name;
+          instructionsFile = agentInstructionsFile name;
+        }
+    );
+
   buildAgentLaunchConfig = name: agent: {
     declared_harness = agent.harness;
     harness_fallback_chain = agent.harnessFallbackChain;
     harness_launch_commands = launchCommandByHarnessName name;
     harness_runtime_profiles = runtimeProfileByHarnessName name;
     harness_one_shot_turn_commands = oneShotTurnCommandByHarnessName name;
+    harness_open_session_commands = openSessionCommandByHarnessName name;
     heartbeat_driver_argv =
       if (!agent.launchOnTrigger && agent.heartbeatInterval != null) then
         buildHeartbeatDriverArgv name agent

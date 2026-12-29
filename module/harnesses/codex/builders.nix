@@ -58,6 +58,14 @@
     in
     "${unshadowedBinaryPathAssignment} ${codexHomeAssignment} ${binaryInvocation} exec ${resumeSubcommand} --json --dangerously-bypass-approvals-and-sandbox --output-schema ${lib.escapeShellArg (builtins.toString codexReplySchema)} --output-last-message \"$CLAWDE_CHANNEL_REPLY_FILE\" ${developerInstructionsFlag} ${resumedSession} \"$CLAWDE_CHANNEL_PROMPT\" | ${extractSession} > \"$CLAWDE_CHANNEL_SESSION_FILE\"";
 
+  buildOpenSessionCommandFor =
+    { name, ... }:
+    let
+      inherit (cfg.harnesses.codex) binaryInvocation;
+      codexHomeAssignment = "CODEX_HOME=${lib.escapeShellArg (channelBridgeHomeDirectory name)}";
+    in
+    "${unshadowedBinaryPathAssignment} ${codexHomeAssignment} exec ${binaryInvocation} app-server";
+
   workspaceFilesFor =
     {
       name,

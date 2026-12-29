@@ -132,6 +132,12 @@ in
               default = null;
               description = "Function: { name, agent, workspaceDirectory, instructionsFile } -> the shell command that runs one turn of a conversation and exits, taking its prompt from $CLAWDE_CHANNEL_PROMPT and continuing the conversation $CLAWDE_CHANNEL_SESSION_IDENTIFIER when $CLAWDE_CHANNEL_SESSION_CONTINUATION is non-empty. While it runs it appends one word per step to $CLAWDE_CHANNEL_PROGRESS_FILE: command, files, web or tool. A harness that names its own conversations writes the name it used to $CLAWDE_CHANNEL_SESSION_FILE; otherwise a new conversation takes $CLAWDE_CHANNEL_SESSION_IDENTIFIER as its name. A completed turn exits zero and writes the final assistant JSON envelope from module/lib/channel-reply-schema.json to $CLAWDE_CHANNEL_REPLY_FILE. A completed turn without assistant output writes an empty file. The channel adapter validates reply intent; invalid envelopes are discarded without counting the harness as failed. Failed or incomplete turns exit nonzero. Missing result files are failures. Diagnostics, reasoning and tool output never belong in the reply file. Null means the harness has no headless mode, so channel adapters that drive it from a sidecar process cannot carry it.";
             };
+            buildOpenSessionCommandFor = lib.mkOption {
+              type = lib.types.nullOr (lib.types.functionTo lib.types.str);
+              default = null;
+              description = "Function: { name, agent, workspaceDirectory, instructionsFile } -> the shell command that starts the harness's JSON-RPC app server on standard input and output, which a channel adapter keeps open to answer a live voice call without starting a process per message. The command takes no prompt and its conversation instructions arrive in the first request. Null means the harness has no such server, so voice calls cannot use it.";
+            };
+
             oneShotTurnPathsFor = lib.mkOption {
               type = lib.types.functionTo (lib.types.attrsOf (lib.types.listOf lib.types.str));
               default = _: {
