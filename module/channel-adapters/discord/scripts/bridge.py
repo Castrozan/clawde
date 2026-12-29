@@ -61,6 +61,7 @@ from reply_choices import (
     view_offering,
 )
 from slash_commands import register_slash_commands
+from voice.voice_setup import build_voice_calls
 
 LOGGED_FAILURE_CHARACTER_LIMIT = 400
 FAILED_TURN_REACTION = "\N{WARNING SIGN}\N{VARIATION SELECTOR-16}"
@@ -97,6 +98,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         shows_progress: bool = False,
         hub_socket_path: str | None = None,
         bridge_options: BridgeOptions = BridgeOptions(),
+        voice_options_path: str | None = None,
     ):
         intents = apply_moment_intents(
             discord.Intents.default(), bridge_options.moments.kinds
@@ -123,6 +125,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             self.recent_messages,
             {agent_name: self},
             lambda bot: None,
+            voice_calls=self.voice_calls_from(voice_options_path),
         )
         self.hub_server = None
         self.harness_record_guard = threading.Lock()
@@ -151,6 +154,19 @@ class AgentBridgeClient(DiscordActions, discord.Client):
 
     def report_moment_failure(self, note: str) -> None:
         log(self.agent_name, note)
+
+    def voice_calls_from(self, voice_options_path: str | None):
+        if voice_options_path is None:
+            return None
+        return build_voice_calls(
+            voice_options_path,
+            self.launch_config_path,
+            self.workspace_directory,
+            self.state_directory,
+            self.sandbox,
+            lambda channel_id: self.get_channel(channel_id).guild.id,
+            lambda message: log(self.agent_name, message),
+        )
 
     async def serve_hub_socket(self) -> None:
         async def handle(request: dict) -> dict:
@@ -697,6 +713,11 @@ def parse_arguments() -> argparse.Namespace:
         help="JSON file naming the owner, the reach and the moments of this bridge.",
     )
     parser.add_argument(
+        "--voice-options",
+        help="JSON file of the agent's voice call settings. Without it the "
+        "agent takes no part in voice calls.",
+    )
+    parser.add_argument(
         "--sandbox-specification",
         help="JSON file naming the only files a turn may see. Without it a turn "
         "has the full access of the user running the bridge.",
@@ -729,6 +750,7 @@ def main() -> None:
             bot_token,
             lambda note: log(arguments.agent_name, note),
         ),
+        arguments.voice_options,
     ).run(bot_token, log_handler=None)
 
 
