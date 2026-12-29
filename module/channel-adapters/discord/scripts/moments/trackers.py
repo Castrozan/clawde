@@ -81,7 +81,11 @@ class WhimPlanner:
     def in_active_hours(self, timestamp: float) -> bool:
         moment = self.local(timestamp)
         hours = moment.hour + moment.minute / 60
-        return self.options.active_hours_start <= hours < self.options.active_hours_end
+        start = self.options.active_hours_start
+        end = self.options.active_hours_end
+        if start < end:
+            return start <= hours < end
+        return hours >= start or hours < end
 
     def random_gap_seconds(self) -> float:
         return SECONDS_PER_MINUTE * self.random_source.uniform(
@@ -95,7 +99,10 @@ class WhimPlanner:
             return candidate
         moment = self.local(candidate)
         day = moment.date()
-        if moment.hour + moment.minute / 60 >= self.options.active_hours_end:
+        crossing = self.options.active_hours_start > self.options.active_hours_end
+        if not crossing and moment.hour + moment.minute / 60 >= (
+            self.options.active_hours_end
+        ):
             day += datetime.timedelta(days=1)
         window_start = self.at_hours(day, self.options.active_hours_start)
         return window_start.timestamp() + self.random_gap_seconds()

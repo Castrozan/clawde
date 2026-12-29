@@ -57,9 +57,12 @@ def test_an_unknown_option_fails_loudly():
         options_for(["lull"], whim_every_second=True)
 
 
-def test_active_hours_must_be_ordered_within_a_day():
+def test_active_hours_may_cross_midnight_but_not_be_empty():
+    options_for(["whim"], active_hours_start=22, active_hours_end=9)
     with pytest.raises(ValueError, match="active hours"):
-        options_for(["whim"], active_hours_start=22, active_hours_end=9)
+        options_for(["whim"], active_hours_start=9, active_hours_end=9)
+    with pytest.raises(ValueError, match="active hours"):
+        options_for(["whim"], active_hours_start=9, active_hours_end=25)
 
 
 def test_the_whim_gap_must_be_ordered():

@@ -137,3 +137,22 @@ def test_a_postponed_whim_keeps_the_count_of_the_day(tmp_path):
     planner.record_fired(GUILD, world.clock())
     planner.postpone(GUILD, world.clock())
     assert world.store.whim_plan(GUILD)[2] == 1
+
+
+def test_active_hours_may_cross_midnight(tmp_path):
+    world, planner = planner_for(tmp_path, active_hours_start=18, active_hours_end=2)
+    assert planner.in_active_hours(NOON + 8 * 3600) is True
+    assert planner.in_active_hours(NOON + 13 * 3600) is True
+    assert planner.in_active_hours(NOON) is False
+    assert planner.in_active_hours(NOON + 5 * 3600) is False
+
+
+def test_a_planned_time_outside_hours_that_cross_midnight_moves_to_the_evening(
+    tmp_path,
+):
+    world, planner = planner_for(tmp_path, active_hours_start=18, active_hours_end=2)
+    world.clock.advance(50 * MINUTE)
+    next_time = planner.next_time_after(world.clock())
+    local = datetime.datetime.fromtimestamp(next_time, zoneinfo.ZoneInfo("UTC"))
+    assert local.day == 15
+    assert (local.hour, local.minute) == (18, 45)

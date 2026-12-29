@@ -35,6 +35,7 @@ class MomentOptions:
     gathering_minimum_people: int = 2
     gathering_minutes: float = 2
     returning_after_days: float = 14
+    exchange_minutes: float = 5
     lull_minimum_messages: int = 15
     lull_window_minutes: float = 20
     lull_quiet_minutes: float = 10
@@ -87,8 +88,11 @@ def validate_moment_options(options: MomentOptions) -> None:
     unknown_kinds = set(options.kinds) - set(MOMENT_KINDS)
     if unknown_kinds:
         raise ValueError(f"unknown moment kinds: {sorted(unknown_kinds)}")
-    if not 0 <= options.active_hours_start < options.active_hours_end <= 24:
-        raise ValueError("active hours must satisfy 0 <= start < end <= 24")
+    start, end = options.active_hours_start, options.active_hours_end
+    if not (0 <= start <= 24 and 0 <= end <= 24 and start != end):
+        raise ValueError(
+            "active hours must lie within 0 to 24 and start and end must differ"
+        )
     if options.whim_minimum_gap_minutes > options.whim_maximum_gap_minutes:
         raise ValueError("whim minimum gap exceeds the maximum gap")
     zoneinfo.ZoneInfo(options.time_zone)
