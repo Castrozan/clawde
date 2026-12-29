@@ -83,6 +83,17 @@ def test_a_bot_voice_is_never_answered():
     assert rig.session.prompts == []
 
 
+def test_a_bot_voice_is_answered_when_bots_are_to_be_heard():
+    rig = CallRig(hear_bots=True)
+    heard = utterance(FRIEND, "Monstro, fala algo")
+    rig.run(
+        events_then_wait_for_the_answer(
+            rig, type(heard)(heard.user_id, "bot", True, heard.text, 0, 1)
+        )
+    )
+    assert "Latest, from bot: Monstro, fala algo" in rig.session.prompts[0]
+
+
 def test_new_speech_stops_the_answer_and_the_next_turn_hears_about_it():
     session = FakeSession(("Primeira frase longa aqui. ", "Segunda frase."))
     session.hold_after_first_piece = True

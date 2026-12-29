@@ -40,6 +40,7 @@ let
       avatar_bot = voice.avatarBot;
       instructions_file = agentInstructionsFile name;
       inherit (voice) model effort names;
+      hear_bots = voice.hearBots;
       speech_service = voice.speech.service;
       speech = speechSettingsFor agent;
       filler = {

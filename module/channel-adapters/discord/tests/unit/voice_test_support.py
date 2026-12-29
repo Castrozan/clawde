@@ -141,7 +141,13 @@ def utterance(user_id, text, name="friend"):
 
 class CallRig:
     def __init__(
-        self, session=None, gate=None, filler=None, people=3, filler_delay=0.0
+        self,
+        session=None,
+        gate=None,
+        filler=None,
+        people=3,
+        filler_delay=0.0,
+        hear_bots=False,
     ):
         self.session = session or FakeSession()
         self.gate = gate or FakeGate()
@@ -173,6 +179,7 @@ class CallRig:
                 people_present=lambda: people,
                 quiet_poll_seconds=0.01,
                 presence_poll_seconds=0.0,
+                hear_bots=hear_bots,
                 post_to_chat=lambda channel, text: self.posted.append((channel, text)),
             )
         )

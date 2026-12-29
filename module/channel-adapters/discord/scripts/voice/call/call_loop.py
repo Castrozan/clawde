@@ -37,6 +37,7 @@ class LoopParts:
     quiet_poll_seconds: float
     presence_poll_seconds: float
     post_to_chat: object = None
+    hear_bots: bool = False
 
 
 class CallLoop:
@@ -74,7 +75,11 @@ class CallLoop:
             self.admit_the_deafness(event)
         elif isinstance(event, (Joined, Left)):
             self.people_checked_at = float("-inf")
-        elif isinstance(event, Utterance) and not event.is_bot and event.text.strip():
+        elif (
+            isinstance(event, Utterance)
+            and (self.parts.hear_bots or not event.is_bot)
+            and event.text.strip()
+        ):
             self.hear(event)
 
     def hear(self, utterance: Utterance) -> None:

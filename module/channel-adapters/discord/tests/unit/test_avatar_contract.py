@@ -111,3 +111,19 @@ def test_the_stream_and_the_hearing_are_started_as_processes():
     assert started[0][1]["stdin"] == subprocess.PIPE
     assert started[1][0] == ["avatar", "discord-voice", "hear", "--bot", "monster"]
     assert started[1][1]["stdout"] == subprocess.PIPE
+
+
+def test_hearing_other_bots_is_asked_for_explicitly():
+    started = []
+    avatar = AvatarVoice(
+        "avatar", "monster", RecordingRunner(), lambda command, **_: started.append(command)
+    )
+    avatar.open_hearing(True)
+    assert started[0] == [
+        "avatar",
+        "discord-voice",
+        "hear",
+        "--with-bots",
+        "--bot",
+        "monster",
+    ]

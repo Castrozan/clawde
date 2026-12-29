@@ -100,6 +100,12 @@ in
     };
   };
 
+  hearBots = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = "Whether the agent also hears and answers other bots in the call. Off, a bot's voice is never answered.";
+  };
+
   filler = {
     enable = lib.mkOption {
       type = lib.types.bool;

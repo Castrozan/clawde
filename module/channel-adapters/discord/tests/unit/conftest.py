@@ -4,8 +4,12 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
-sys.path.append(str(pathlib.Path(__file__).resolve().parents[4] / "scripts" / "harness"))
-sys.path.append(str(pathlib.Path(__file__).resolve().parents[4] / "scripts" / "agent-wrapper"))
+sys.path.append(
+    str(pathlib.Path(__file__).resolve().parents[4] / "scripts" / "harness")
+)
+sys.path.append(
+    str(pathlib.Path(__file__).resolve().parents[4] / "scripts" / "agent-wrapper")
+)
 
 
 @pytest.fixture(autouse=True)

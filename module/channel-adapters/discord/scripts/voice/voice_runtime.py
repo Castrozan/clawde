@@ -80,7 +80,7 @@ class VoiceRuntime:
             call = ActiveCall(self.guild_of(channel_id), channel_id, None)
             call.notes = CallNotes(self.workspace_directory, channel_id)
             call.loop = CallLoop(self.loop_parts(call))
-            call.hearing = self.avatar.open_hearing()
+            call.hearing = self.avatar.open_hearing(self.options.hear_bots)
             call.thread = threading.Thread(
                 target=self.run_the_call, args=(call,), daemon=True
             )
@@ -114,6 +114,7 @@ class VoiceRuntime:
             quiet_poll_seconds=options.quiet_poll_seconds,
             presence_poll_seconds=options.presence_poll_seconds,
             post_to_chat=self.post_to_chat,
+            hear_bots=self.options.hear_bots,
         )
 
     def warm_up(self) -> None:

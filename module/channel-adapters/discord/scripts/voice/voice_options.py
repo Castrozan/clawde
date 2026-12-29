@@ -26,6 +26,7 @@ class VoiceOptions:
     avatar_bot: str
     instructions_file: str
     model: str
+    hear_bots: bool
     effort: str
     speech_service: str
     speech_settings: dict
@@ -65,6 +66,7 @@ def parse_voice_options(record: dict) -> VoiceOptions:
             avatar_bot=record["avatar_bot"],
             instructions_file=record["instructions_file"],
             model=record["model"],
+            hear_bots=bool(record["hear_bots"]),
             effort=record["effort"],
             speech_service=record["speech_service"],
             speech_settings=record["speech"],

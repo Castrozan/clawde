@@ -159,9 +159,10 @@ class AvatarVoice:
             stderr=subprocess.DEVNULL,
         )
 
-    def open_hearing(self) -> subprocess.Popen:
+    def open_hearing(self, with_bots: bool = False) -> subprocess.Popen:
+        flags = ["--with-bots"] if with_bots else []
         return self.start(
-            self.command("hear"),
+            self.command("hear", *flags),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
