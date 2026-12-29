@@ -17,11 +17,14 @@ from channel_message.outbound_reply import (
     send_reply,
     split_reply_into_text_and_attachments,
 )
-from channel_turn.execution import run_one_turn
+from channel_turn.execution import BOT_TOKEN_ENVIRONMENT_VARIABLE, run_one_turn
 from channel_turn.result import ChannelTurnResult
+from channel_turn.sandbox import TurnSandbox, load_turn_sandbox
+from message_ledger import ANSWERED, MessageLedger, UnfinishedMessage
+from missed_messages import missed_messages, open_channel
 
-BOT_TOKEN_ENVIRONMENT_VARIABLE = "DISCORD_BOT_TOKEN"
 LOGGED_FAILURE_CHARACTER_LIMIT = 400
+FAILED_TURN_REACTION = "\N{WARNING SIGN}\N{VARIATION SELECTOR-16}"
 
 
 def log(agent_name: str, message: str) -> None:
@@ -37,20 +40,119 @@ class AgentBridgeClient(discord.Client):
         state_directory: str,
         daily_session_rotation: bool,
         access_document_reader,
+        sandbox: TurnSandbox | None = None,
     ):
         intents = discord.Intents.default()
         intents.message_content = True
-        super().__init__(intents=intents)
+        super().__init__(
+            intents=intents,
+            allowed_mentions=discord.AllowedMentions(
+                everyone=False, roles=False, users=True
+            ),
+        )
         self.agent_name = agent_name
         self.launch_config_path = launch_config_path
         self.workspace_directory = workspace_directory
         self.state_directory = state_directory
         self.daily_session_rotation = daily_session_rotation
         self.access_document_reader = access_document_reader
+        self.sandbox = sandbox
         self.turn_lock = asyncio.Lock()
+        self.ledger = MessageLedger(state_directory)
+        self.is_caught_up = False
+        self.has_resumed_unfinished_messages = False
 
     async def on_ready(self):
         log(self.agent_name, f"connected as {self.user}")
+        if not self.has_resumed_unfinished_messages:
+            self.has_resumed_unfinished_messages = True
+            unfinished = self.ledger.unfinished_messages()
+        else:
+            unfinished = []
+        missed = await self.claim_missed_messages()
+        self.is_caught_up = True
+        for unfinished_message in unfinished:
+            await self.resume_unfinished_message(unfinished_message)
+        for message in missed:
+            await self.answer_claimed_message(message)
+
+    async def on_disconnect(self):
+        self.is_caught_up = False
+
+    async def on_resumed(self):
+        self.is_caught_up = True
+
+    async def claim_missed_messages(self) -> list:
+        found = await missed_messages(
+            self,
+            self.access_document_reader(),
+            self.ledger,
+            lambda note: log(self.agent_name, note),
+        )
+        claimed = [
+            message
+            for message in found
+            if self.is_for_this_agent(message)
+            and self.ledger.claim(message.id, message.channel.id)
+        ]
+        for message in found:
+            self.ledger.advance_cursor(message.channel.id, message.id)
+        if claimed:
+            log(self.agent_name, f"catching up on {len(claimed)} missed messages")
+        return claimed
+
+    async def resume_unfinished_message(self, unfinished: UnfinishedMessage) -> None:
+        try:
+            channel = await open_channel(self, unfinished.channel_id)
+            message = await channel.fetch_message(unfinished.message_id)
+        except discord.NotFound:
+            self.ledger.finish(unfinished.message_id)
+            return
+        except discord.HTTPException as failure:
+            log(self.agent_name, f"cannot resume {unfinished.message_id}: {failure}")
+            return
+        if unfinished.state == ANSWERED:
+            await self.deliver_answer(message, unfinished.reply)
+        elif unfinished.may_run_again and self.is_for_this_agent(message):
+            await self.answer_claimed_message(message)
+        else:
+            await self.give_up_on(message)
+
+    def is_mentioned_in(self, message: discord.Message) -> bool:
+        return self.user in message.mentions
+
+    def is_for_this_agent(self, message: discord.Message) -> bool:
+        return message_is_for_this_agent(
+            self.access_document_reader(),
+            str(message.channel.id),
+            str(message.author.id),
+            message.author.bot,
+            self.is_mentioned_in(message),
+            message.guild is None,
+        )
+
+    async def give_up_on(self, message: discord.Message) -> None:
+        self.ledger.finish(message.id)
+        if message.guild is not None and not self.is_mentioned_in(message):
+            return
+        try:
+            await message.add_reaction(FAILED_TURN_REACTION)
+        except discord.HTTPException as failure:
+            log(self.agent_name, f"cannot mark {message.id} as failed: {failure}")
+
+    async def deliver_answer(self, message: discord.Message, reply: str) -> None:
+        split = split_reply_into_text_and_attachments(reply, self.workspace_directory)
+        for refused_path in split.refused_paths:
+            log(self.agent_name, f"refused to attach {refused_path}")
+        try:
+            await send_reply(
+                message.channel, split, lambda note: log(self.agent_name, note)
+            )
+        except discord.HTTPException as failure:
+            log(self.agent_name, f"cannot deliver to {message.id}: {failure}")
+            await self.give_up_on(message)
+            return
+        self.ledger.finish(message.id)
 
     def run_turn_on_harness(
         self,
@@ -66,6 +168,7 @@ class AgentBridgeClient(discord.Client):
             prompt,
             self.daily_session_rotation,
             channel_identifier,
+            self.sandbox,
         )
         if not result.succeeded:
             log(
@@ -99,18 +202,18 @@ class AgentBridgeClient(discord.Client):
         return result
 
     async def on_message(self, message: discord.Message):
-        is_bot_mentioned = self.user in message.mentions
-        if not message_is_for_this_agent(
-            self.access_document_reader(),
-            str(message.channel.id),
-            str(message.author.id),
-            message.author.bot,
-            is_bot_mentioned,
-            message.guild is None,
-        ):
+        if not self.is_for_this_agent(message):
             return
+        if not self.ledger.claim(message.id, message.channel.id):
+            return
+        if self.is_caught_up:
+            self.ledger.advance_cursor(message.channel.id, message.id)
+        await self.answer_claimed_message(message)
+
+    async def answer_claimed_message(self, message: discord.Message) -> None:
         async with self.turn_lock:
             async with message.channel.typing():
+                self.ledger.begin_turn(message.id)
                 harness_for_next_channel_turn(self.launch_config_path, self.agent_name)
                 active_harness_name, one_shot_turn_command = (
                     resolve_active_one_shot_turn_command(self.launch_config_path)
@@ -121,6 +224,7 @@ class AgentBridgeClient(discord.Client):
                         f"active harness {active_harness_name} has no one-shot "
                         "turn command to answer Discord with",
                     )
+                    await self.give_up_on(message)
                     return
                 prompt = await prompt_for_message_with_media(
                     message,
@@ -132,33 +236,32 @@ class AgentBridgeClient(discord.Client):
                         self.agent_name,
                         f"message {message.id} carried nothing this bridge can render",
                     )
+                    self.ledger.finish(message.id)
                     return
                 result = await asyncio.to_thread(
                     self.run_turn_on_the_first_working_harness,
                     active_harness_name,
                     one_shot_turn_command,
                     prompt_with_discord_message_context(
-                        message, prompt, is_bot_mentioned
+                        message, prompt, self.is_mentioned_in(message)
                     ),
                     str(message.channel.id),
                 )
             if not result.succeeded:
+                await self.give_up_on(message)
                 return
             if result.discarded_reply_reason:
                 log(
                     self.agent_name,
                     f"discarded output: {result.discarded_reply_reason}",
                 )
-            if not result.reply:
+                await self.give_up_on(message)
                 return
-            split = split_reply_into_text_and_attachments(
-                result.reply, self.workspace_directory
-            )
-            for refused_path in split.refused_paths:
-                log(self.agent_name, f"refused to attach {refused_path}")
-            await send_reply(
-                message.channel, split, lambda note: log(self.agent_name, note)
-            )
+            if not result.reply:
+                self.ledger.finish(message.id)
+                return
+            self.ledger.record_answer(message.id, result.reply)
+            await self.deliver_answer(message, result.reply)
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -179,6 +282,11 @@ def parse_arguments() -> argparse.Namespace:
         help="Start the channel session fresh whenever the last completed turn is "
         "from an earlier local date.",
     )
+    parser.add_argument(
+        "--sandbox-specification",
+        help="JSON file naming the only files a turn may see. Without it a turn "
+        "has the full access of the user running the bridge.",
+    )
     return parser.parse_args()
 
 
@@ -197,6 +305,7 @@ def main() -> None:
         arguments.state_directory,
         arguments.daily_session_rotation,
         lambda: load_access_document(arguments.state_directory),
+        load_turn_sandbox(arguments.sandbox_specification),
     ).run(bot_token, log_handler=None)
 
 

@@ -122,6 +122,14 @@ in
         in
         "${unshadowedBinaryPathAssignment} ${configurationAssignment} ${binaryInvocation} run ${lib.escapeShellArg agent.heartbeatPrompt}";
 
+      oneShotTurnPathsFor =
+        { name, ... }:
+        {
+          readOnly = [ (agentConfigurationFile name) ];
+          writableDirectories = [ (channelBridgeStateDirectory name) ];
+          writableFiles = [ ];
+        };
+
       buildOneShotTurnCommandFor =
         { name, ... }:
         let

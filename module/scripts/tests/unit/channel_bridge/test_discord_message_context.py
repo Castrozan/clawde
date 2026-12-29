@@ -27,7 +27,7 @@ def test_the_harness_receives_discord_context_separate_from_message_content(
     envelope = json.loads(channel.sent[0][0])
     assert envelope == {
         "source": "discord",
-        "message_id": "991",
+        "message_id": str(message.id),
         "chat_id": str(channel.id),
         "reply_to_message_id": None,
         "user_id": str(message.author.id),

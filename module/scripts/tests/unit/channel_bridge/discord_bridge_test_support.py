@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import importlib.util
+import itertools
 import json
 import pathlib
 import sys
@@ -28,6 +29,7 @@ def load_bridge_module():
 
 
 bridge = load_bridge_module()
+message_identifiers = itertools.count(991)
 
 
 class StubAttachment:
@@ -64,7 +66,8 @@ class StubAuthor:
 
 class StubMessage:
     def __init__(self, channel, clean_content="", attachments=(), stickers=()):
-        self.id = 991
+        self.id = next(message_identifiers)
+        self.reactions = []
         self.channel = channel
         self.author = StubAuthor()
         self.clean_content = clean_content
@@ -74,6 +77,9 @@ class StubMessage:
         self.mentions = []
         self.reference = None
         self.guild = object()
+
+    async def add_reaction(self, emoji):
+        self.reactions.append(emoji)
 
 
 def write_launch_config(tmp_path, one_shot_turn_command):
@@ -101,9 +107,13 @@ def build_client(tmp_path, one_shot_turn_command):
     client.workspace_directory = str(workspace_directory)
     client.state_directory = str(state_directory)
     client.daily_session_rotation = False
+    client.sandbox = None
     client.access_document_reader = lambda: {
         "groups": {"640612380338028606": {"requireMention": False, "allowFrom": []}}
     }
     client.turn_lock = asyncio.Lock()
+    client.ledger = bridge.MessageLedger(str(state_directory))
+    client.is_caught_up = True
+    client.has_resumed_unfinished_messages = False
     client.user = object()
     return client, workspace_directory

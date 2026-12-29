@@ -25,7 +25,7 @@ def test_a_video_only_message_runs_a_turn_whose_prompt_names_the_saved_file(tmp_
     asyncio.run(client.on_message(message))
 
     echoed_prompt = channel.sent[0][0]
-    saved_path = tmp_path / "state" / "inbox" / "991" / "0-spiderman.mp4"
+    saved_path = tmp_path / "state" / "inbox" / str(message.id) / "0-spiderman.mp4"
     assert str(saved_path) in echoed_prompt
     assert saved_path.read_bytes() == b"MOOVATOM"
 

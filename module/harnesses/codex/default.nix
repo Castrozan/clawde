@@ -130,6 +130,14 @@ in
         };
       };
 
+      oneShotTurnPathsFor =
+        { name, ... }:
+        {
+          readOnly = [ unshadowedBinaryDirectory ];
+          writableDirectories = [ (channelBridgeHomeDirectory name) ];
+          writableFiles = [ userCodexAuthenticationFile ];
+        };
+
       inherit (codexBuilders)
         buildLaunchCommandFor
         buildRunOnceCommandFor

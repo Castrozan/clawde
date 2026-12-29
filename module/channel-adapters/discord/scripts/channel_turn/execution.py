@@ -6,9 +6,11 @@ from pathlib import Path
 
 from channel_turn import session
 from channel_turn.result import ChannelTurnResult, completed_channel_turn
+from channel_turn.sandbox import TurnSandbox, environment_visible_to_the_turn
 
 TURN_TIMEOUT_SECONDS = 900
 CHANNEL_IDENTIFIER_ENVIRONMENT_VARIABLE = "CLAWDE_CHANNEL_IDENTIFIER"
+BOT_TOKEN_ENVIRONMENT_VARIABLE = "DISCORD_BOT_TOKEN"
 
 
 def build_turn_environment(
@@ -18,8 +20,13 @@ def build_turn_environment(
     session_identifier: str,
     channel_identifier: str,
 ) -> dict[str, str]:
+    inherited_environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name != BOT_TOKEN_ENVIRONMENT_VARIABLE
+    }
     return {
-        **os.environ,
+        **inherited_environment,
         CHANNEL_IDENTIFIER_ENVIRONMENT_VARIABLE: channel_identifier,
         "CLAWDE_CHANNEL_PROMPT": prompt,
         "CLAWDE_CHANNEL_REPLY_FILE": reply_file_path,
@@ -35,6 +42,7 @@ def run_one_turn(
     prompt: str,
     daily_session_rotation: bool = False,
     channel_identifier: str = "",
+    sandbox: TurnSandbox | None = None,
 ) -> ChannelTurnResult:
     session.rotate_the_channel_session_if_needed(
         state_directory, daily_session_rotation
@@ -50,17 +58,18 @@ def run_one_turn(
         )
     with tempfile.TemporaryDirectory() as reply_directory:
         reply_file_path = os.path.join(reply_directory, "reply.txt")
+        command = ["bash", "-o", "pipefail", "-c", one_shot_turn_command]
+        environment = build_turn_environment(
+            prompt, reply_file_path, resuming, session_identifier, channel_identifier
+        )
+        if sandbox is not None:
+            command = [*sandbox.command_prefix(reply_directory), *command]
+            environment = environment_visible_to_the_turn(environment)
         try:
             completed_turn = subprocess.run(
-                ["bash", "-o", "pipefail", "-c", one_shot_turn_command],
+                command,
                 cwd=workspace_directory,
-                env=build_turn_environment(
-                    prompt,
-                    reply_file_path,
-                    resuming,
-                    session_identifier,
-                    channel_identifier,
-                ),
+                env=environment,
                 capture_output=True,
                 text=True,
                 timeout=TURN_TIMEOUT_SECONDS,

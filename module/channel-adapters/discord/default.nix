@@ -19,7 +19,10 @@ let
   discordSidecarAdapterInstructions = builtins.readFile ./instructions/discord-runtime-sidecar.md;
   discordToolInstructions = builtins.readFile ./instructions/discord-tools.md;
 
-  bridge = import ./bridge.nix { inherit pkgs lib homeDir; };
+  bridge = import ./bridge.nix {
+    inherit pkgs lib homeDir;
+    inherit (cfg) harnesses;
+  };
   inherit (bridge)
     waitForSecretScript
     discordChannelEnvDirectoryFor
@@ -97,6 +100,14 @@ in
                   "discord_add_reaction"
                 ];
                 description = "Discord tools the agent may call while it answers a message, by the names listed at https://github.com/otnc/discord-mcp-cli/blob/main/docs/tools.md. They reach only the channel of that message, or the agent's allowed channels outside a channel turn. Empty gives none. Needs the sidecar transport, and makes the agent's MCP set strict like mcpServers does.";
+              };
+              sandbox = {
+                enable = lib.mkEnableOption "running each sidecar turn in a sandbox that sees only its workspace, its harness's own files and the paths listed here. Needs Linux and the sidecar transport. The network stays shared";
+                readOnlyPaths = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  default = [ ];
+                  description = "Absolute paths a sandboxed turn may read besides what its harness needs. List a secret only when a command the agent runs reads it.";
+                };
               };
               sidecarLifetime = lib.mkOption {
                 type = lib.types.enum [

@@ -132,6 +132,16 @@ in
               default = null;
               description = "Function: { name, agent, workspaceDirectory, instructionsFile } -> the shell command that runs one turn of a conversation and exits, taking its prompt from $CLAWDE_CHANNEL_PROMPT and continuing the previous turn when $CLAWDE_CHANNEL_SESSION_CONTINUATION is non-empty. A completed turn exits zero and writes the final assistant JSON envelope from module/lib/channel-reply-schema.json to $CLAWDE_CHANNEL_REPLY_FILE. A completed turn without assistant output writes an empty file. The channel adapter validates reply intent; invalid envelopes are discarded without counting the harness as failed. Failed or incomplete turns exit nonzero. Missing result files are failures. Diagnostics, reasoning and tool output never belong in the reply file. Null means the harness has no headless mode, so channel adapters that drive it from a sidecar process cannot carry it.";
             };
+            oneShotTurnPathsFor = lib.mkOption {
+              type = lib.types.functionTo (lib.types.attrsOf (lib.types.listOf lib.types.str));
+              default = _: {
+                readOnly = [ ];
+                writableDirectories = [ ];
+                writableFiles = [ ];
+              };
+              description = "Function: { name, workspaceDirectory } -> { readOnly, writableDirectories, writableFiles } absolute paths under the home directory that one headless turn of this harness needs. A sandboxed channel turn sees these, the paths its agent lists, and nothing else of the home directory.";
+            };
+
             runtimeProfile = lib.mkOption {
               type = runtimeProfileType;
               description = "Everything the python runtime needs to read and drive this harness's pane. Serialized into each agent's launch config so the supervisor, watchdog, heartbeat driver and resume nudge stay data-driven instead of branching on the harness name.";

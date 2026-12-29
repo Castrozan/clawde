@@ -144,6 +144,20 @@ in
         in
         "${unshadowedBinaryPathAssignment} ${binaryInvocation} ${runOncePrintFlag} \${CLAWDE_SESSION_ARGV:-} ${modelFlag} ${nameFlag} ${permissionModeFlag} ${mcpConfigFlags}${appendSystemPromptFlag} ${skillDirectoryFlags}";
 
+      oneShotTurnPathsFor =
+        { workspaceDirectory, ... }:
+        {
+          readOnly = [ unshadowedBinaryDirectory ];
+          writableDirectories = [
+            "${homeDir}/.claude/projects/${
+              lib.stringAsChars (
+                character: if builtins.match "[A-Za-z0-9]" character == null then "-" else character
+              ) workspaceDirectory
+            }"
+          ];
+          writableFiles = [ "${homeDir}/.claude/.credentials.json" ];
+        };
+
       buildOneShotTurnCommandFor = import ./channel-turn.nix {
         inherit
           cfg
