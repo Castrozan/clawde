@@ -70,6 +70,7 @@ let
       dailySessionRotation ? false,
       mcpServers ? null,
       sandboxEnable ? false,
+      discordOptions ? { },
     }:
     {
       type = "generic";
@@ -77,7 +78,7 @@ let
       inherit harness;
       inherit dailySessionRotation;
       channel.type = "discord";
-      channel.discord = {
+      channel.discord = discordOptions // {
         inherit transport;
         sandbox.enable = sandboxEnable;
         sidecarLifetime = lifetime;

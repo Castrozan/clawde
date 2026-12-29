@@ -55,6 +55,17 @@ let
     dailySessionRotation = true;
   });
 
+  claudeSidecarMomentsEvaluated = evaluatedFor (discordAgentConfig {
+    harness = "claude";
+    transport = "sidecar";
+    lifetime = "agent";
+    discordOptions = {
+      ownerId = "1";
+      moments.kinds = [ "whim" ];
+      reach.allChannels = true;
+    };
+  });
+
   codexSidecarEvaluated = evaluatedFor (discordAgentConfig {
     harness = "codex";
     transport = "auto";
@@ -116,6 +127,7 @@ let
 
   claudeAutoSidecarProcess = builtins.head (sidecarProcessesFor claudeAutoEvaluated);
   claudeSidecarProcess = builtins.head (sidecarProcessesFor claudeSidecarEvaluated);
+  claudeSidecarMomentsProcess = builtins.head (sidecarProcessesFor claudeSidecarMomentsEvaluated);
   claudeSidecarServiceLifetimeProcess = builtins.head (
     sidecarProcessesFor claudeSidecarServiceLifetimeEvaluated
   );
@@ -205,6 +217,18 @@ in
     ))
     (assertion "claude-sidecar-enabled" "true" (stringify claudeSidecarProcess.enabled))
     (assertion "claude-sidecar-lifetime" "agent" claudeSidecarProcess.lifetime)
+    (assertContains "moments-instructions-hold-the-moments-section" "<discord-moments>" (
+      instructionsFor claudeSidecarMomentsEvaluated
+    ))
+    (assertLacks "instructions-omit-moments-when-off" "<discord-moments>" (
+      instructionsFor claudeSidecarEvaluated
+    ))
+    (assertContains "moments-bridge-gets-its-options-file" "--bridge-options"
+      claudeSidecarMomentsProcess.command
+    )
+    (assertLacks "bridge-without-owner-gets-no-options-file" "--bridge-options"
+      claudeSidecarProcess.command
+    )
     (assertContains "claude-sidecar-bridge-follows-the-launch-config" "--launch-config"
       claudeSidecarProcess.command
     )
