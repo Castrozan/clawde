@@ -92,6 +92,7 @@ forAllSystems (
           export TMUX_TMPDIR="$(mktemp -d)"
           python -m pytest -p no:cacheprovider -q \
             module/scripts/tests/unit \
+            module/channel-adapters/discord/tests/unit \
             module/agent-types/steward/payload/tests/unit \
             module/peer-adapters/a2a/a2a_server/tests
           touch "$out"
