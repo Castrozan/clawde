@@ -155,6 +155,14 @@ in
     (assertion "codex-forwards-the-channel-to-its-tool-server" "CLAWDE_CHANNEL_IDENTIFIER" (
       lib.concatStrings (toolServerFor "codex").env_vars
     ))
+    (assertContains "codex-strict-tools-drop-account-apps" "\"apps\":false"
+      (evaluatedFor (discordAgentConfig {
+        harness = "codex";
+        transport = "sidecar";
+        lifetime = "service";
+        tools = [ "discord_get_messages" ];
+      })).config.home.file."clawde/harness-home/codex/fixture-agent-channel/config.toml".source.value
+    )
     (assertion "opencode-tool-server-is-local" "local" (toolServerFor "opencode").type)
     (assertContains "tools-explained-to-the-agent" "discord-tools" (instructionsFor sidecarWithTools))
     (assertLacks "no-tools-no-explanation" "discord-tools" (instructionsFor claudeSidecarEvaluated))

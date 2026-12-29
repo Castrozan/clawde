@@ -36,6 +36,7 @@ def test_a_sandboxed_turn_may_write_only_what_it_was_given(tmp_path):
     ]
     assert str(tmp_path) in mounts_in(arguments, "--tmpfs")
     assert arguments[-1] == "--"
+    assert mounts_in(arguments, "--uid") == [str(os.getuid())]
     assert os.path.isdir(tmp_path / "workspace")
 
 

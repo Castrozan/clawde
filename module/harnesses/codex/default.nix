@@ -35,34 +35,42 @@ let
 
   runStateStatusLineSegment = "run-state";
 
-  buildCodexConfigurationFor = agent: workspaceDirectory: {
-    inherit (agent) model;
-    model_reasoning_effort = agent.reasoningEffort;
-    approval_policy = "never";
-    sandbox_mode = "danger-full-access";
-    suppress_unstable_features_warning = true;
+  buildCodexConfigurationFor =
+    agent: workspaceDirectory:
+    {
+      inherit (agent) model;
+      model_reasoning_effort = agent.reasoningEffort;
+      approval_policy = "never";
+      sandbox_mode = "danger-full-access";
+      suppress_unstable_features_warning = true;
 
-    projects.${workspaceDirectory}.trust_level = "trusted";
+      projects.${workspaceDirectory}.trust_level = "trusted";
 
-    tui = {
-      animations = false;
-      show_tooltips = false;
-      status_line = [
-        runStateStatusLineSegment
-        "model-with-reasoning"
-        "context-used"
-      ];
+      tui = {
+        animations = false;
+        show_tooltips = false;
+        status_line = [
+          runStateStatusLineSegment
+          "model-with-reasoning"
+          "context-used"
+        ];
+      };
+
+      notice = {
+        hide_full_access_warning = true;
+        hide_rate_limit_model_nudge = true;
+        hide_world_writable_warning = true;
+        fast_default_opt_out = true;
+      };
+
+      mcp_servers = if agent.mcpServers == null then { } else agent.mcpServers;
+    }
+    // lib.optionalAttrs (agent.mcpServers != null) {
+      features = {
+        apps = false;
+        plugins = false;
+      };
     };
-
-    notice = {
-      hide_full_access_warning = true;
-      hide_rate_limit_model_nudge = true;
-      hide_world_writable_warning = true;
-      fast_default_opt_out = true;
-    };
-
-    mcp_servers = if agent.mcpServers == null then { } else agent.mcpServers;
-  };
 
   codexBuilders = import ./builders.nix {
     inherit
