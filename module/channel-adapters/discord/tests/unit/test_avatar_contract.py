@@ -1,0 +1,108 @@
+import json
+import subprocess
+
+import pytest
+
+from hub.command_runner import CommandResult
+from voice.avatar_contract import (
+    AvatarRefused,
+    AvatarVoice,
+    Joined,
+    Left,
+    SpeechStarted,
+    Utterance,
+    parse_heard_line,
+)
+
+
+class RecordingRunner:
+    def __init__(self, result=None):
+        self.calls = []
+        self.result = result or CommandResult(0, '{"ok":true}\n', "")
+
+    def __call__(self, argv, timeout_seconds, input_text=None):
+        self.calls.append(argv)
+        return self.result
+
+
+def test_an_utterance_line_carries_who_said_what_and_when():
+    line = json.dumps(
+        {
+            "event": "utterance",
+            "user": "42",
+            "name": "friend",
+            "bot": False,
+            "text": "hello there",
+            "start_ms": 100,
+            "end_ms": 900,
+        }
+    )
+    assert parse_heard_line(line) == Utterance(
+        42, "friend", False, "hello there", 100, 900
+    )
+
+
+def test_the_other_events_are_recognised():
+    assert parse_heard_line('{"event":"speech_started","user":7}') == SpeechStarted(7)
+    assert parse_heard_line('{"event":"joined"}') == Joined()
+    assert parse_heard_line('{"event":"left"}') == Left()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",
+        "not json",
+        "[1, 2]",
+        '{"event":"unknown"}',
+        '{"event":"utterance","user":"x","text":"hi"}',
+        '{"event":"utterance","user":"1"}',
+    ],
+)
+def test_lines_that_are_not_events_are_skipped(line):
+    assert parse_heard_line(line) is None
+
+
+def test_every_command_names_the_bot_and_the_subcommand():
+    runner = RecordingRunner()
+    avatar = AvatarVoice("avatar", "monster", runner)
+    avatar.join(998)
+    avatar.leave()
+    avatar.play("/work/a.wav")
+    avatar.status()
+    assert runner.calls == [
+        ["avatar", "discord-voice", "join", "--channel", "998", "--bot", "monster"],
+        ["avatar", "discord-voice", "leave", "--bot", "monster"],
+        ["avatar", "discord-voice", "play", "/work/a.wav", "--bot", "monster"],
+        ["avatar", "discord-voice", "status", "--bot", "monster"],
+    ]
+
+
+def test_a_failing_avatar_command_raises_with_its_output():
+    runner = RecordingRunner(CommandResult(1, '{"refused":"not in a call"}', ""))
+    with pytest.raises(AvatarRefused, match="not in a call"):
+        AvatarVoice("avatar", "monster", runner).leave()
+
+
+def test_the_stream_and_the_hearing_are_started_as_processes():
+    started = []
+
+    def start(command, **keyword_arguments):
+        started.append((command, keyword_arguments))
+        return object()
+
+    avatar = AvatarVoice("avatar", "monster", RecordingRunner(), start)
+    avatar.open_stream(24000)
+    avatar.open_hearing()
+    assert started[0][0] == [
+        "avatar",
+        "discord-voice",
+        "stream",
+        "--rate",
+        "24000",
+        "--bot",
+        "monster",
+    ]
+    assert started[0][1]["stdin"] == subprocess.PIPE
+    assert started[1][0] == ["avatar", "discord-voice", "hear", "--bot", "monster"]
+    assert started[1][1]["stdout"] == subprocess.PIPE
