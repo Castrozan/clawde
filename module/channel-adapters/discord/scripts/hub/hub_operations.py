@@ -35,12 +35,18 @@ def decode_files(entries: list) -> list[tuple[str, bytes]]:
 
 class HubOperations:
     def __init__(
-        self, store: SeatStore, queue: MessageQueue, connections: dict, trigger_delivery
+        self,
+        store: SeatStore,
+        queue: MessageQueue,
+        connections: dict,
+        trigger_delivery,
+        voice_calls=None,
     ):
         self.store = store
         self.queue = queue
         self.connections = connections
         self.trigger_delivery = trigger_delivery
+        self.voice_calls = voice_calls
 
     async def handle(self, request: dict, bound_bot: str | None = None) -> dict:
         try:
@@ -143,6 +149,13 @@ class HubOperations:
         self.store.take(bot, holder, answer, {})
         self.trigger_delivery(bot)
         return describe_seat(self.store.seat_of(bot))
+
+    async def verb_voice(self, request: dict, bound_bot: str | None) -> dict:
+        if self.voice_calls is None:
+            raise HubError("voice calls are not enabled for this agent")
+        if bound_bot is None:
+            raise HubError("voice calls are only available on the agent's own socket")
+        return await self.voice_calls.handle(request)
 
     async def forwarded(self, bot: str, request: dict):
         forward = getattr(self.connections[bot], "forward", None)

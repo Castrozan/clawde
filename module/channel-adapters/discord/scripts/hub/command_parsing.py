@@ -14,8 +14,9 @@ VERB_OPTIONS = {
     "call": (),
     "mute": (),
     "relay": (),
+    "voice": (),
 }
-TEXT_VERBS = ("reply", "say")
+TEXT_VERBS = ("reply", "say", "voice")
 MINIMUM_WORDS = {
     "seats": 0,
     "take": 1,
@@ -27,6 +28,7 @@ MINIMUM_WORDS = {
     "call": 2,
     "mute": 0,
     "relay": 0,
+    "voice": 1,
 }
 USAGE = """usage: discord [--bot BOT] [--host HOST] VERB ...
   seats
@@ -38,7 +40,8 @@ USAGE = """usage: discord [--bot BOT] [--host HOST] VERB ...
   say CHANNEL TEXT... [--file PATH]... [--choice LABEL]...
   react ID EMOJI
   call METHOD PATH [JSON]
-  mute [on|off]"""
+  mute [on|off]
+  voice join CHANNEL | leave | say TEXT... | play FILE | status"""
 
 
 @dataclass

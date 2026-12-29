@@ -50,6 +50,29 @@ def mute_state(words: list[str]) -> str | None:
     return words[0]
 
 
+VOICE_ACTIONS_WITHOUT_ARGUMENTS = ("leave", "status")
+VOICE_ACTIONS = ("join", "say", "play", *VOICE_ACTIONS_WITHOUT_ARGUMENTS)
+
+
+def voice_request(words: list[str]) -> dict:
+    action, arguments = words[0], words[1:]
+    if action not in VOICE_ACTIONS:
+        raise HubError(f"unknown voice action {action!r}, use {', '.join(VOICE_ACTIONS)}")
+    if action in VOICE_ACTIONS_WITHOUT_ARGUMENTS:
+        if arguments:
+            raise HubError(f"voice {action} takes no arguments")
+        return {"action": action}
+    if not arguments:
+        raise HubError(f"voice {action} needs an argument")
+    if action == "say":
+        return {"action": action, "text": join_text(arguments)}
+    if len(arguments) != 1:
+        raise HubError(f"voice {action} takes exactly one argument")
+    if action == "join":
+        return {"action": action, "channel": integer_word(arguments[0], "channel")}
+    return {"action": action, "path": arguments[0]}
+
+
 def build_request(command: ParsedCommand, environment: dict, run, machine: str) -> dict:
     verb = command.verb
     request: dict = {"verb": verb}
@@ -87,6 +110,8 @@ def build_request(command: ParsedCommand, environment: dict, run, machine: str) 
         request["emoji"] = words[1]
     elif verb == "mute":
         request["state"] = mute_state(words)
+    elif verb == "voice":
+        request.update(voice_request(words))
     elif verb == "call":
         request["method"] = words[0]
         request["path"] = words[1]
