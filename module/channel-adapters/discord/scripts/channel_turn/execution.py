@@ -6,6 +6,7 @@ from pathlib import Path
 
 from channel_turn import session
 from channel_turn.result import ChannelTurnResult, completed_channel_turn
+from channel_turn.running_turn import RunningTurn, TurnStopped
 from channel_turn.sandbox import TurnSandbox, environment_visible_to_the_turn
 
 TURN_TIMEOUT_SECONDS = 900
@@ -43,6 +44,7 @@ def run_one_turn(
     daily_session_rotation: bool = False,
     channel_identifier: str = "",
     sandbox: TurnSandbox | None = None,
+    running_turn: RunningTurn | None = None,
 ) -> ChannelTurnResult:
     session.rotate_the_channel_session_if_needed(
         state_directory, daily_session_rotation
@@ -66,15 +68,11 @@ def run_one_turn(
             command = [*sandbox.command_prefix(reply_directory), *command]
             environment = environment_visible_to_the_turn(environment)
         try:
-            completed_turn = subprocess.run(
-                command,
-                cwd=workspace_directory,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=TURN_TIMEOUT_SECONDS,
+            completed_turn = (running_turn or RunningTurn()).run(
+                command, workspace_directory, environment, TURN_TIMEOUT_SECONDS
             )
+        except TurnStopped:
+            return ChannelTurnResult(failure="stopped by the operator", stopped=True)
         except subprocess.TimeoutExpired:
             session.forget_the_channel_session(state_directory)
             return ChannelTurnResult(

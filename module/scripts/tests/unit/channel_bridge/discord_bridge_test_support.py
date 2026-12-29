@@ -112,6 +112,7 @@ def build_client(tmp_path, one_shot_turn_command):
         "groups": {"640612380338028606": {"requireMention": False, "allowFrom": []}}
     }
     client.turn_lock = asyncio.Lock()
+    client.running_turn = bridge.RunningTurn()
     client.ledger = bridge.MessageLedger(str(state_directory))
     client.is_caught_up = True
     client.has_resumed_unfinished_messages = False

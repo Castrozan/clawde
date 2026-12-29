@@ -39,7 +39,7 @@ def test_a_timed_out_turn_clears_the_channel_session_and_reports_a_failure(
     def raise_timeout(*_arguments, **_keyword_arguments):
         raise subprocess.TimeoutExpired("bash", harness_turn.TURN_TIMEOUT_SECONDS)
 
-    monkeypatch.setattr(harness_turn.subprocess, "run", raise_timeout)
+    monkeypatch.setattr(harness_turn.RunningTurn, "run", raise_timeout)
 
     result = harness_turn.run_one_turn(
         ': > "$CLAWDE_CHANNEL_REPLY_FILE"', str(tmp_path), state_directory, "again"

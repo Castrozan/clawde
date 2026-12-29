@@ -30,5 +30,10 @@ def install_discord_stub():
     discord_stub.HTTPException = StubDiscordHTTPException
     discord_stub.NotFound = StubDiscordNotFound
     discord_stub.File = StubDiscordFile
+    discord_stub.Interaction = object
+    discord_stub.app_commands = types.ModuleType("discord.app_commands")
+    discord_stub.app_commands.CommandTree = object
+    discord_stub.app_commands.Command = object
     sys.modules["discord"] = discord_stub
+    sys.modules["discord.app_commands"] = discord_stub.app_commands
     return discord_stub

@@ -21,11 +21,14 @@ from channel_message.outbound_reply import (
     send_reply,
     split_reply_into_text_and_attachments,
 )
+from channel_turn import session
 from channel_turn.execution import BOT_TOKEN_ENVIRONMENT_VARIABLE, run_one_turn
 from channel_turn.result import ChannelTurnResult
+from channel_turn.running_turn import RunningTurn
 from channel_turn.sandbox import TurnSandbox, load_turn_sandbox
 from message_ledger import ANSWERED, MessageLedger, UnfinishedMessage
 from missed_messages import missed_messages, open_channel
+from slash_commands import register_slash_commands
 
 LOGGED_FAILURE_CHARACTER_LIMIT = 400
 FAILED_TURN_REACTION = "\N{WARNING SIGN}\N{VARIATION SELECTOR-16}"
@@ -62,9 +65,43 @@ class AgentBridgeClient(discord.Client):
         self.access_document_reader = access_document_reader
         self.sandbox = sandbox
         self.turn_lock = asyncio.Lock()
+        self.running_turn = RunningTurn()
+        self.slash_commands = register_slash_commands(self)
         self.ledger = MessageLedger(state_directory)
         self.is_caught_up = False
         self.has_resumed_unfinished_messages = False
+
+    async def setup_hook(self) -> None:
+        try:
+            await self.slash_commands.sync()
+        except discord.HTTPException as failure:
+            log(self.agent_name, f"cannot register slash commands: {failure}")
+
+    async def stop_current_turn(self) -> str:
+        if self.running_turn.stop():
+            return "Stopped the current reply."
+        return "Nothing is running."
+
+    async def start_new_conversation(self) -> str:
+        sessions_directory = os.path.join(self.state_directory, "sessions")
+        async with self.turn_lock:
+            if os.path.isdir(sessions_directory):
+                for harness_name in os.listdir(sessions_directory):
+                    session.forget_the_channel_session(
+                        os.path.join(sessions_directory, harness_name)
+                    )
+        return "Started a fresh conversation."
+
+    async def describe_status(self) -> str:
+        harness_name, _ = resolve_active_one_shot_turn_command(self.launch_config_path)
+        seconds = self.running_turn.seconds_running()
+        activity = "idle" if seconds is None else f"replying for {seconds} seconds"
+        unfinished = len(self.ledger.unfinished_messages())
+        isolation = "off" if self.sandbox is None else "on"
+        return (
+            f"Agent: {harness_name}\nNow: {activity}\n"
+            f"Unfinished messages: {unfinished}\nSandbox: {isolation}"
+        )
 
     async def on_ready(self):
         log(self.agent_name, f"connected as {self.user}")
@@ -174,6 +211,7 @@ class AgentBridgeClient(discord.Client):
             self.daily_session_rotation,
             channel_identifier,
             self.sandbox,
+            self.running_turn,
         )
         if not result.succeeded:
             log(
@@ -193,13 +231,15 @@ class AgentBridgeClient(discord.Client):
         result = self.run_turn_on_harness(
             active_harness_name, one_shot_turn_command, prompt, channel_identifier
         )
+        if result.stopped:
+            return result
         record_channel_turn_result(
             self.launch_config_path, self.agent_name, active_harness_name, result
         )
         for rescue_harness_name, rescue_command in harnesses_that_can_rescue_a_turn(
             self.launch_config_path, active_harness_name
         ):
-            if result.succeeded or result.timed_out:
+            if result.succeeded or result.timed_out or result.stopped:
                 break
             result = self.run_turn_on_harness(
                 rescue_harness_name, rescue_command, prompt, channel_identifier
@@ -252,6 +292,9 @@ class AgentBridgeClient(discord.Client):
                     ),
                     str(message.channel.id),
                 )
+            if result.stopped:
+                self.ledger.finish(message.id)
+                return
             if not result.succeeded:
                 await self.give_up_on(message)
                 return
