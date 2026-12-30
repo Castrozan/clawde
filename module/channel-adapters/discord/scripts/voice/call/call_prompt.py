@@ -3,6 +3,10 @@ from voice.answer_decision import HeardLine
 REASON_SENTENCES = {
     "named": "You were named.",
     "follow_up": "This person is following up on your last line.",
+    "alone": (
+        "Only this person is in the call with you, so the line is for you. "
+        "If they are plainly talking to somebody else, answer exactly [silencio]."
+    ),
     "quip": (
         "Nobody has spoken for a few seconds. Say something short only if it fits; "
         "otherwise answer exactly [silencio]."

@@ -86,11 +86,14 @@ def decide_on_line(
     gate: RoomGate,
     memory: RoomMemory,
     line: HeardLine,
+    people_present: int | None,
 ) -> Decision:
     if gate.silenced_for(line.speaker_id):
         return Decision(False, "muted")
     if says_a_name(line.text, options.names):
         return Decision(True, "named")
+    if people_present == 1:
+        return Decision(True, "alone")
     if (
         memory.own_line_at is not None
         and line.at - memory.own_line_at <= options.follow_up_seconds

@@ -49,9 +49,9 @@ def line(speaker, text, at):
     return HeardLine(speaker, f"person-{speaker}", text, at)
 
 
-def hear_and_decide(gate, memory, heard):
+def hear_and_decide(gate, memory, heard, people_present=2):
     memory.hear(heard)
-    return decide_on_line(OPTIONS, gate, memory, heard)
+    return decide_on_line(OPTIONS, gate, memory, heard, people_present)
 
 
 def test_a_sentence_with_her_name_is_answered():
@@ -69,6 +69,28 @@ def test_a_name_is_found_without_accents_or_case():
 def test_a_name_inside_another_word_is_not_her_name():
     assert not says_a_name("monstruoso demais", OPTIONS.names)
     assert not says_a_name("monsters inc", OPTIONS.names)
+
+
+def test_every_line_is_answered_when_one_person_is_alone_with_her():
+    text = "então ontem eu fui lá no mercado e encontrei um velho amigo"
+
+    decision = hear_and_decide(GateStub(), RoomMemory(), line(FRIEND, text, 10), 1)
+
+    assert (decision.answer, decision.reason) == (True, "alone")
+
+
+def test_a_muted_person_alone_with_her_gets_no_answer():
+    decision = hear_and_decide(
+        GateStub(muted=True), RoomMemory(), line(FRIEND, "e aí", 10), 1
+    )
+
+    assert not decision.answer
+
+
+def test_an_unknown_number_of_people_does_not_count_as_alone():
+    decision = hear_and_decide(GateStub(), RoomMemory(), line(FRIEND, "e aí", 10), None)
+
+    assert not decision.answer
 
 
 def test_talk_between_others_gets_no_answer():

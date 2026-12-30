@@ -91,7 +91,11 @@ class CallLoop:
             self.memory.hear(line)
             self.lines_heard += 1
             decision = decide_on_line(
-                self.parts.options, self.parts.gate, self.memory, line
+                self.parts.options,
+                self.parts.gate,
+                self.memory,
+                line,
+                self.count_people(),
             )
             self.log(f"heard a line: answer={decision.answer} reason={decision.reason}")
             if decision.answer:
