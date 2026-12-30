@@ -151,7 +151,7 @@ class CallLoop:
         self.cancel_the_current_answer()
         prompt = call_prompt(reason, list(self.memory.unanswered), self.cut_off_note)
         self.cut_off_note = None
-        self.start_run(AnswerRun(self.parts.answer, prompt))
+        self.start_run(AnswerRun(self.parts.answer, prompt, may_fill=reason != "quip"))
         speaker_id = line.speaker_id if line is not None else None
         self.memory.answered(speaker_id, self.clock())
         self.note_the_answer(reason)

@@ -1,1 +1,0 @@
-{"does":"What people say in a call is written only to the call notes and the call summary in the agent's own workspace, never to logs, commits or reports. Speech recognition stays local.","paths":["module/channel-adapters/discord/scripts/voice/call/call_records.py","module/channel-adapters/discord/scripts/voice/call/call_loop.py"]}

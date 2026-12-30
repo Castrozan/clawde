@@ -9,6 +9,7 @@ import time
 
 import discord
 from channel_access import (
+    author_is_allowed_in_channel,
     channel_identifier_that_grants_access,
     load_access_document,
     message_is_for_this_agent,
@@ -421,6 +422,11 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         return first_message
 
     def earlier_messages_in(self, channel, newest_message_id: int) -> EarlierMessages:
+        access_document = self.access_document_reader()
+        granting_channel = channel_identifier_that_grants_access(
+            access_document, channel
+        )
+
         return EarlierMessages(
             str(channel.id),
             newest_message_id,
@@ -428,6 +434,9 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                 channel,
                 newest_message_id,
                 self.user.id,
+                lambda author_id: author_is_allowed_in_channel(
+                    access_document, granting_channel, str(author_id)
+                ),
                 lambda note: log(self.agent_name, note),
             ),
         )

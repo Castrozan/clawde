@@ -73,8 +73,23 @@ def test_only_a_fresh_conversation_is_told_its_own_messages():
     channel.said = [message(1, 5, "50"), message(2, BOT, "lower"), message(3, 5, "25")]
 
     def told(seen, newest):
-        read = asyncio.run(read_earlier_messages(channel, seen, newest, BOT))
+        read = asyncio.run(
+            read_earlier_messages(channel, seen, newest, BOT, lambda _: True)
+        )
         return [(line["content"], line.get("you", False)) for line in read]
 
     assert told(None, 3) == [("50", False), ("lower", True)]
     assert told(1, 4) == [("25", False)]
+
+
+def test_people_the_channel_keeps_out_are_not_read():
+    channel = RecordingChannel()
+    channel.said = [
+        message(1, 5, "allowed"),
+        message(2, 6, "kept out"),
+        message(3, BOT, "own"),
+    ]
+    read = asyncio.run(
+        read_earlier_messages(channel, None, 4, BOT, lambda author: author == 5)
+    )
+    assert [line["content"] for line in read] == ["allowed", "own"]

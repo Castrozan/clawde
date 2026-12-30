@@ -24,7 +24,11 @@ def describe_earlier_message(message, own_user_id: int) -> dict:
 
 
 async def read_earlier_messages(
-    channel, seen_message_id: int | None, newest_message_id: int, own_user_id: int
+    channel,
+    seen_message_id: int | None,
+    newest_message_id: int,
+    own_user_id: int,
+    may_read_author: Callable[[int], bool],
 ) -> list[dict]:
     newest_first = [
         message
@@ -35,20 +39,32 @@ async def read_earlier_messages(
     return [
         describe_earlier_message(message, own_user_id)
         for message in reversed(newest_first)
-        if seen_message_id is None
-        or (message.id > seen_message_id and message.author.id != own_user_id)
+        if (seen_message_id is None and message.author.id == own_user_id)
+        or (
+            (seen_message_id is None or message.id > seen_message_id)
+            and message.author.id != own_user_id
+            and may_read_author(message.author.id)
+        )
     ]
 
 
 def earlier_messages_reader(
-    channel, newest_message_id: int, own_user_id: int, report: Callable[[str], None]
+    channel,
+    newest_message_id: int,
+    own_user_id: int,
+    may_read_author: Callable[[int], bool],
+    report: Callable[[str], None],
 ) -> Callable[[int | None], list[dict]]:
     loop = asyncio.get_running_loop()
 
     def read_since(seen_message_id: int | None) -> list[dict]:
         reading = asyncio.run_coroutine_threadsafe(
             read_earlier_messages(
-                channel, seen_message_id, newest_message_id, own_user_id
+                channel,
+                seen_message_id,
+                newest_message_id,
+                own_user_id,
+                may_read_author,
             ),
             loop,
         )

@@ -285,3 +285,11 @@ def test_write_wave_round_trips_pcm(tmp_path):
     path = str(tmp_path / "clip.wav")
     write_wave(path, PCM_PIECE, 24000)
     assert read_wave_pcm(path) == PCM_PIECE
+
+
+def test_no_filler_plays_before_an_unasked_line(tmp_path):
+    clips = filler_with_two_clips(tmp_path, 1.0, SteppedRandom([0.0]))
+    rig = CallRig(session=FakeSession(delay=0.2), filler=clips, filler_delay=0.01)
+    rig.loop.begin_answer("quip", None)
+    rig.loop.current.finished.wait(5)
+    assert any("filler=False" in line for line in rig.logs)

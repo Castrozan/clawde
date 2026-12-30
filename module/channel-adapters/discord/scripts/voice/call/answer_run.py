@@ -47,10 +47,17 @@ class AnswerTimeline:
 
 
 class AnswerRun:
-    def __init__(self, parts: AnswerParts, prompt: str | None, fixed_text: str = ""):
+    def __init__(
+        self,
+        parts: AnswerParts,
+        prompt: str | None,
+        fixed_text: str = "",
+        may_fill: bool = True,
+    ):
         self.parts = parts
         self.prompt = prompt
         self.fixed_text = fixed_text
+        self.may_fill = may_fill
         self.sentences: queue.Queue = queue.Queue()
         self.splitter = SentenceSplitter()
         self.output = SpeechOutput(parts.avatar, parts.speech.sample_rate, parts.clock)
@@ -141,7 +148,7 @@ class AnswerRun:
             yield piece
 
     def arm_the_filler(self) -> None:
-        if self.parts.filler is None or self.prompt is None:
+        if not self.may_fill or self.parts.filler is None or self.prompt is None:
             return
         clip = self.parts.filler.pick()
         if clip is None:
