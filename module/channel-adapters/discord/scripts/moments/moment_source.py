@@ -181,8 +181,9 @@ class MomentSource:
                     channel.id,
                     channel_label(channel),
                     (self.person_in(guild, activity[1]),),
-                    "nobody asked; you may start something in this channel,"
-                    " or stay silent",
+                    "nobody asked; before you decide, open your notes about this"
+                    " server and its people and anything left unfinished here,"
+                    " then start something in this channel or stay silent",
                 )
             )
 
