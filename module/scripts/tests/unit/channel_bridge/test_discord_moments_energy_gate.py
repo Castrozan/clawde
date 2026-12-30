@@ -1,6 +1,8 @@
 import asyncio
 import types
 
+import pytest
+
 from .discord_bridge_test_support import (
     RecordingChannel,
     StubMessage,
@@ -26,7 +28,7 @@ SILENCE = 'printf \'{"action":"silence","text":""}\' > "$CLAWDE_CHANNEL_REPLY_FI
 
 def client_with_moments(tmp_path, command=ANSWER):
     client, _ = build_client(tmp_path, command)
-    client.user = types.SimpleNamespace(id=BOT_USER)
+    client.user = types.SimpleNamespace(id=BOT_USER, display_name="Monster Bot")
     clock = Clock()
     options = options_for(["whim"])
     store = MomentStore(str(tmp_path / "moments"))
@@ -39,7 +41,8 @@ def client_with_moments(tmp_path, command=ANSWER):
 
 def line_from(channel, author_identifier=FRIEND, mentioning_bot=False, reference=None):
     message = StubMessage(channel, clean_content="hello")
-    message.guild = types.SimpleNamespace(id=GUILD)
+    own_member = types.SimpleNamespace(display_name="Bot safado")
+    message.guild = types.SimpleNamespace(id=GUILD, me=own_member)
     message.author = types.SimpleNamespace(id=author_identifier, bot=False)
     message.mentions = [types.SimpleNamespace(id=BOT_USER)] if mentioning_bot else []
     message.reference = reference
@@ -152,3 +155,27 @@ def test_an_answer_to_direct_talk_is_not_tracked(tmp_path):
     answer(client, line_from(channel, mentioning_bot=True))
     clock.advance(31 * 60)
     assert client.moment_engine.settle_ignored_posts() == 0
+
+
+@pytest.mark.parametrize(
+    "words", ["Mónster, rola um d20", "ô bot safado, vem cá", "cadê o monster bot?"]
+)
+def test_calling_the_bot_by_name_is_direct_talk(tmp_path, words):
+    client, _ = client_with_moments(tmp_path)
+    client.moment_engine.energy.spend(GUILD, 10)
+    channel = RecordingChannel()
+    message = line_from(channel)
+    message.clean_content = words
+    answer(client, message)
+    assert len(channel.sent) == 1
+    assert level(client) == 0
+
+
+def test_a_word_that_only_contains_the_name_is_not_direct_talk(tmp_path):
+    client, _ = client_with_moments(tmp_path)
+    client.moment_engine.energy.spend(GUILD, 10)
+    channel = RecordingChannel()
+    message = line_from(channel)
+    message.clean_content = "que monstera linda"
+    answer(client, message)
+    assert channel.sent == []

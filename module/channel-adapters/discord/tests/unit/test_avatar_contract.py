@@ -116,7 +116,10 @@ def test_the_stream_and_the_hearing_are_started_as_processes():
 def test_hearing_other_bots_is_asked_for_explicitly():
     started = []
     avatar = AvatarVoice(
-        "avatar", "monster", RecordingRunner(), lambda command, **_: started.append(command)
+        "avatar",
+        "monster",
+        RecordingRunner(),
+        lambda command, **_: started.append(command),
     )
     avatar.open_hearing(True)
     assert started[0] == [
@@ -151,7 +154,9 @@ def test_the_people_in_a_call_are_read_from_the_entry_of_the_bot():
 
 def test_bots_count_as_present_when_they_are_to_be_heard():
     runner = RecordingRunner(status_of([OWN_ENTRY]))
-    assert AvatarVoice("avatar", "monster", runner, counts_bots=True).people_in_call() == 2
+    assert (
+        AvatarVoice("avatar", "monster", runner, counts_bots=True).people_in_call() == 2
+    )
 
 
 def test_a_bot_that_has_not_joined_has_no_people():

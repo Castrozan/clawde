@@ -159,4 +159,6 @@ def test_a_launch_config_without_open_session_commands_resolves_to_none(tmp_path
         if key != "harness_open_session_commands"
     }
     launch_config_path = deploy_launch_config(tmp_path, older_launch_config)
-    assert channel_turn_harness.resolve_open_session_command(launch_config_path)[1] is None
+    assert (
+        channel_turn_harness.resolve_open_session_command(launch_config_path)[1] is None
+    )

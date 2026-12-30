@@ -61,6 +61,7 @@ from reply_choices import (
     view_offering,
 )
 from slash_commands import register_slash_commands
+from voice.answer_decision import says_a_name
 from voice.voice_setup import build_voice_calls
 
 LOGGED_FAILURE_CHARACTER_LIMIT = 400
@@ -347,10 +348,17 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             message_is_addressed_to_bot(message, self.user.id),
         ) and not self.is_silenced_by_mute(message)
 
+    def is_addressed_in(self, message: discord.Message) -> bool:
+        if message_is_addressed_to_bot(message, self.user.id):
+            return True
+        own_member = message.guild.me or self.user
+        names = (self.agent_name, self.user.display_name, own_member.display_name)
+        return says_a_name(message.clean_content, names)
+
     def is_direct_talk(self, message: discord.Message) -> bool:
         if self.moment_engine is None:
             return True
-        if message.guild is None or message_is_addressed_to_bot(message, self.user.id):
+        if message.guild is None or self.is_addressed_in(message):
             return True
         return self.moment_engine.in_exchange(message.channel.id, message.author.id)
 
@@ -382,9 +390,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         if self.moment_source is None:
             return
         try:
-            self.moment_source.note_message(
-                message, message_is_addressed_to_bot(message, self.user.id)
-            )
+            self.moment_source.note_message(message, self.is_addressed_in(message))
         except Exception as failure:
             log(self.agent_name, f"cannot note a message for moments: {failure!r}")
 
