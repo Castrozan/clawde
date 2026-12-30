@@ -33,3 +33,7 @@ def test_the_silence_marker_is_recognised():
     assert is_silence("[ವೇ]")
     assert not is_silence("silêncio total")
     assert not is_silence("[riso] tá bom")
+
+
+def test_a_stage_direction_is_never_spoken():
+    assert speakable("[voz baixa] Vai lá, amigo.") == "Vai lá, amigo."

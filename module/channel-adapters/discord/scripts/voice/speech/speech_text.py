@@ -9,12 +9,14 @@ EMOJI = re.compile(
 SPACES = re.compile(r"\s+")
 SILENCE_MARKER = "[silencio]"
 MARKER_ALONE = re.compile(r"\[[^\[\]]*\]")
+STAGE_DIRECTION = re.compile(r"\[[^\[\]]*\](?!\()")
 
 
 def speakable(text: str) -> str:
     if is_silence(text):
         return SILENCE_MARKER
-    without_links = URL.sub("", text)
+    without_directions = STAGE_DIRECTION.sub("", text)
+    without_links = URL.sub("", without_directions)
     without_marks = MARKDOWN_MARKS.sub("", without_links)
     without_emoji = EMOJI.sub("", without_marks)
     return SPACES.sub(" ", without_emoji).strip()
