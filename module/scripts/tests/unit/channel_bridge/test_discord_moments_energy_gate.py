@@ -18,6 +18,7 @@ from discord_moments_test_support import (
 )
 from moments.energy import Energy
 from moments.engine import MomentEngine
+from moments.moment import Moment
 from moments.moment_store import MomentStore
 from moments.mute import Mute
 
@@ -179,3 +180,20 @@ def test_a_word_that_only_contains_the_name_is_not_direct_talk(tmp_path):
     message.clean_content = "que monstera linda"
     answer(client, message)
     assert channel.sent == []
+
+
+@pytest.mark.parametrize(("kind", "answers"), [("whim", 1), ("lull", 0)])
+def test_only_a_whim_waits_for_a_busy_conversation(tmp_path, kind, answers):
+    client, _ = client_with_moments(tmp_path)
+    channel = RecordingChannel()
+    client.get_channel = lambda _: channel
+    moment = Moment(kind, GUILD, "guild", channel.id, "lounge", (), "")
+
+    async def moment_during_a_turn():
+        async with client.conversations.in_channel(str(channel.id)).lock:
+            answering = asyncio.create_task(client.answer_moment(moment))
+            await asyncio.sleep(0)
+        await answering
+
+    asyncio.run(moment_during_a_turn())
+    assert len(channel.sent) == answers

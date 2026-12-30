@@ -64,7 +64,7 @@
       inherit (cfg.harnesses.codex) binaryInvocation;
       codexHomeAssignment = "CODEX_HOME=${lib.escapeShellArg (channelBridgeHomeDirectory name)}";
     in
-    "${unshadowedBinaryPathAssignment} ${codexHomeAssignment} exec ${binaryInvocation} app-server";
+    "${unshadowedBinaryPathAssignment} ${codexHomeAssignment} ${binaryInvocation} app-server";
 
   workspaceFilesFor =
     {

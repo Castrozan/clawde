@@ -43,7 +43,7 @@ from channel_turn.running_turn import RunningTurn
 from channel_turn.sandbox import TurnSandbox, load_turn_sandbox
 from message_ledger import ANSWERED, MessageLedger, UnfinishedMessage
 from missed_messages import missed_messages, open_channel
-from moments.bridge_options import BridgeOptions, load_bridge_options
+from moments.bridge_options import WHIM, BridgeOptions, load_bridge_options
 from moments.energy import Energy
 from moments.engine import MomentEngine
 from moments.gateway_intents import (
@@ -556,7 +556,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
     async def answer_moment(self, moment: Moment) -> None:
         channel_identifier = str(moment.channel_id)
         conversation = self.conversations.in_channel(channel_identifier)
-        if conversation.lock.locked():
+        if conversation.lock.locked() and moment.kind != WHIM:
             log(self.agent_name, f"{moment.kind} skipped: {channel_identifier} is busy")
             return
         try:
