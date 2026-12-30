@@ -14,6 +14,7 @@ from voice.voice_options import VoiceOptions
 
 CALL_THREAD = "call"
 PRESENCE_MISSES_THAT_END_A_CALL = 2
+HEARING_RESTARTS_WITHOUT_EVENTS = 5
 
 
 @dataclass
@@ -139,15 +140,30 @@ class VoiceRuntime:
         call.presence_misses = 0
         return people
 
-    def events_from(self, hearing):
-        for line in hearing.stdout:
-            event = parse_heard_line(line)
-            if event is not None:
-                yield event
+    def events_from(self, call):
+        silent_restarts = 0
+        while not call.loop.stopped.is_set():
+            for line in call.hearing.stdout:
+                event = parse_heard_line(line)
+                if event is not None:
+                    silent_restarts = 0
+                    yield event
+            if call.loop.stopped.is_set() or not self.still_in_the_call():
+                return
+            silent_restarts += 1
+            if silent_restarts > HEARING_RESTARTS_WITHOUT_EVENTS:
+                self.log("the hearing keeps ending without a word, giving up")
+                return
+            self.log("the hearing ended while the call is open, starting it again")
+            self.end_the_hearing(call.hearing)
+            call.hearing = self.avatar.open_hearing(self.options.hear_bots)
+
+    def still_in_the_call(self) -> bool:
+        return self.avatar.people_in_call() is not None
 
     def run_the_call(self, call: ActiveCall) -> None:
         try:
-            call.loop.run(self.events_from(call.hearing))
+            call.loop.run(self.events_from(call))
         finally:
             self.end_the_hearing(call.hearing)
             self.remember_the_call(call)
