@@ -30,6 +30,7 @@ def load_bridge_module():
 
 
 bridge = load_bridge_module()
+from channel_message.channel_history import read_earlier_messages  # noqa: E402, F401
 from hub.hub_operations import HubOperations  # noqa: E402
 from hub.recent_message_channels import NoSeats, RecentMessageChannels  # noqa: E402
 
@@ -70,6 +71,7 @@ class RecordingChannel:
         self.edits = []
         self.deleted = []
         self.posts = {}
+        self.said = []
 
     @contextlib.asynccontextmanager
     async def typing(self):
@@ -80,6 +82,11 @@ class RecordingChannel:
         self.posts[post.id] = post
         self.sent.append(post.posted)
         return post
+
+    async def history(self, limit, before):
+        earlier = [message for message in self.said if message.id < before.id]
+        for message in list(reversed(earlier))[:limit]:
+            yield message
 
     def get_partial_message(self, message_id):
         return self.posts[message_id]

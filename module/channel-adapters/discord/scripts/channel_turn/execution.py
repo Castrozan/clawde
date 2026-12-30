@@ -5,6 +5,12 @@ import time
 from pathlib import Path
 
 from channel_turn import session
+from channel_turn.earlier_messages import (
+    EarlierMessages,
+    prompt_after_earlier_messages,
+    read_seen_messages,
+    remember_seen_messages,
+)
 from channel_turn.result import ChannelTurnResult, completed_channel_turn
 from channel_turn.running_turn import RunningTurn, TurnStopped
 from channel_turn.sandbox import TurnSandbox, environment_visible_to_the_turn
@@ -50,6 +56,7 @@ def run_one_turn(
     sandbox: TurnSandbox | None = None,
     running_turn: RunningTurn | None = None,
     instructions_fingerprint: str | None = None,
+    earlier_messages: EarlierMessages | None = None,
 ) -> ChannelTurnResult:
     running_turn = running_turn or RunningTurn()
     session.rotate_the_channel_session_if_needed(
@@ -64,6 +71,9 @@ def run_one_turn(
         session_identifier = session.mint_fresh_channel_session_identifier(
             state_directory
         )
+    seen_messages = read_seen_messages(state_directory) if resuming else {}
+    if earlier_messages is not None:
+        prompt = prompt_after_earlier_messages(prompt, earlier_messages, seen_messages)
     with tempfile.TemporaryDirectory() as reply_directory:
         reply_file_path = os.path.join(reply_directory, "reply.txt")
         session_file_path = os.path.join(reply_directory, "session.txt")
@@ -116,6 +126,8 @@ def run_one_turn(
     session.write_channel_session_instructions(
         state_directory, instructions_fingerprint
     )
+    if earlier_messages is not None:
+        remember_seen_messages(state_directory, seen_messages, earlier_messages)
     session.write_channel_session_last_turn_date(
         state_directory, time.strftime("%Y-%m-%d")
     )

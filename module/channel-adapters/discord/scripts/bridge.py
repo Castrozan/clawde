@@ -19,6 +19,7 @@ from hub.hub_operations import HubOperations
 from hub.message_intake import message_is_addressed_to_bot
 from hub.recent_message_channels import NoSeats, RecentMessageChannels
 from hub.socket_server import serve_unix_socket
+from channel_message.channel_history import earlier_messages_reader
 from channel_message.inbound_context import prompt_with_discord_message_context
 from channel_turn_harness import (
     fingerprint_of_the_agent_instructions,
@@ -34,6 +35,7 @@ from channel_message.outbound_reply import (
 )
 from channel_turn import session
 from channel_turn.conversations import Conversations
+from channel_turn.earlier_messages import EarlierMessages
 from channel_turn.execution import BOT_TOKEN_ENVIRONMENT_VARIABLE, run_one_turn
 from channel_turn.progress import progress_shown, remove_progress
 from channel_turn.result import ChannelTurnResult
@@ -387,14 +389,31 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         self.ledger.finish(message.id)
         return first_message
 
+    def earlier_messages_in(self, channel, newest_message_id: int) -> EarlierMessages:
+        return EarlierMessages(
+            str(channel.id),
+            newest_message_id,
+            earlier_messages_reader(
+                channel,
+                newest_message_id,
+                self.user.id,
+                lambda note: log(self.agent_name, note),
+            ),
+        )
+
     def run_turn_on_harness(
         self,
         harness_name: str,
         one_shot_turn_command: str,
         prompt: str,
         channel_identifier: str,
+        earlier_messages: EarlierMessages | None = None,
     ) -> ChannelTurnResult:
-        def run(turn_prompt: str, daily_session_rotation: bool) -> ChannelTurnResult:
+        def run(
+            turn_prompt: str,
+            daily_session_rotation: bool,
+            earlier_messages: EarlierMessages | None = None,
+        ) -> ChannelTurnResult:
             return run_one_turn(
                 one_shot_turn_command,
                 self.workspace_directory,
@@ -407,9 +426,10 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                 fingerprint_of_the_agent_instructions(
                     self.launch_config_path, self.agent_name
                 ),
+                earlier_messages,
             )
 
-        result = run(prompt, self.daily_session_rotation)
+        result = run(prompt, self.daily_session_rotation, earlier_messages)
         if result.discarded_reply_reason:
             log(
                 self.agent_name,
@@ -430,9 +450,14 @@ class AgentBridgeClient(DiscordActions, discord.Client):
         one_shot_turn_command: str,
         prompt: str,
         channel_identifier: str,
+        earlier_messages: EarlierMessages | None = None,
     ) -> ChannelTurnResult:
         result = self.run_turn_on_harness(
-            active_harness_name, one_shot_turn_command, prompt, channel_identifier
+            active_harness_name,
+            one_shot_turn_command,
+            prompt,
+            channel_identifier,
+            earlier_messages,
         )
         if result.stopped:
             return result
@@ -446,7 +471,11 @@ class AgentBridgeClient(DiscordActions, discord.Client):
             if result.succeeded or result.timed_out or result.stopped:
                 break
             result = self.run_turn_on_harness(
-                rescue_harness_name, rescue_command, prompt, channel_identifier
+                rescue_harness_name,
+                rescue_command,
+                prompt,
+                channel_identifier,
+                earlier_messages,
             )
         return result
 
@@ -517,6 +546,9 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                 one_shot_turn_command,
                 moment_envelope(moment),
                 channel_identifier,
+                self.earlier_messages_in(
+                    channel, discord.utils.time_snowflake(discord.utils.utcnow())
+                ),
             )
         if not result.succeeded or result.stopped:
             log(self.agent_name, f"{moment.kind} turn ended without an answer")
@@ -596,6 +628,7 @@ class AgentBridgeClient(DiscordActions, discord.Client):
                             message, prompt, self.is_mentioned_in(message)
                         ),
                         str(message.channel.id),
+                        self.earlier_messages_in(message.channel, message.id),
                     )
             if result.stopped:
                 self.ledger.finish(message.id)

@@ -59,6 +59,7 @@ def install_discord_stub():
     discord_stub = types.ModuleType("discord")
     discord_stub.Client = type("Client", (), {})
     discord_stub.Message = object
+    discord_stub.Object = lambda identifier: types.SimpleNamespace(id=identifier)
     discord_stub.Intents = type(
         "Intents", (), {"default": staticmethod(lambda: types.SimpleNamespace())}
     )
@@ -76,7 +77,9 @@ def install_discord_stub():
     discord_stub.MessageReference = StubMessageReference
     discord_stub.http = types.ModuleType("discord.http")
     discord_stub.http.Route = StubRoute
-    discord_stub.utils = types.SimpleNamespace(utcnow=utcnow_for_stub)
+    discord_stub.utils = types.SimpleNamespace(
+        utcnow=utcnow_for_stub, time_snowflake=lambda moment: 10**18
+    )
     sys.modules["discord.http"] = discord_stub.http
     sys.modules["discord"] = discord_stub
     sys.modules["discord.app_commands"] = discord_stub.app_commands
