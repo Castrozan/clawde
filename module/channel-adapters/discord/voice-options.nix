@@ -132,7 +132,7 @@ in
 
   decision = {
     followUpSeconds = secondsOption 8 "How long after her own line the person she answered may follow up and be answered again.";
-    shortWords = countOption 8 "A follow-up with at most this many words, or any question, is answered.";
+    shortWords = countOption 8 "Soon after her own line, somebody else's line with at most this many words, or any question, may be answered.";
     crowdPeople = countOption 3 "This many people speaking within crowdWindowSeconds keep the agent quiet unless a name is said.";
     crowdWindowSeconds = secondsOption 4 "Window in which crowdPeople people count as a crowd.";
     quietSeconds = secondsOption 2.5 "Silence in the room after which an unprompted line may be considered.";

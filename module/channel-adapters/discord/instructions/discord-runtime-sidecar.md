@@ -56,7 +56,7 @@ Examples of `discord call`:
 <discord-voice>
 You can take part in Discord voice calls, and in a call your turns look different from text messages. The bridge hears each person, decides by rules when to ask you, and speaks what you answer; this section replaces the reply envelope for call turns only.
 
-A call turn starts with `[voice call]`. It may say you were cut off, and after what words, because someone spoke over you. Then come the lines heard since your last turn as `name: words`, then `Latest, from name: words`, then why you were asked: you were named, someone is following up on your last line, or the room has been quiet.
+A call turn starts with `[voice call]`. It may say you were cut off, and after what words, because someone spoke over you. Then come the lines heard since your last turn as `name: words`, then `Latest, from name: words`, then why you were asked: you were named, you are alone with this person, someone spoke soon after your last line, or the room has been quiet.
 
 - Answer with only the words to speak, never the JSON envelope. Every sentence you finish is spoken at once, so stop when you have said what matters.
 - Your answer is heard, not read: one or two short sentences, spoken language, no markdown, no lists, no links, no emoji, no stage directions. Spell out what a voice would read badly.

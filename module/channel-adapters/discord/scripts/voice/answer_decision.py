@@ -5,6 +5,12 @@ from dataclasses import dataclass, field
 from voice.room_gate import RoomGate
 
 MEMORY_SECONDS = 120
+TRAILING_MARKS = (",", "...", "…", "-", "—")
+DANGLING_WORDS = frozenset(
+    "e ou mas que se de do da dos das para pra pro com em no na nos nas um uma o a "
+    "os as porque quando então tipo meu minha seu sua and or but the to of with "
+    "because if when my your".split()
+)
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,24 @@ def is_short_or_a_question(text: str, short_words: int) -> bool:
     return "?" in text or len(text.split()) <= short_words
 
 
+def trails_off(text: str) -> bool:
+    spoken = text.strip()
+    if spoken.endswith(TRAILING_MARKS):
+        return True
+    if not spoken or spoken.endswith(("?", "!")):
+        return False
+    return spoken.split()[-1].strip(".\"'”").casefold() in DANGLING_WORDS
+
+
+def is_near_the_last_answer(
+    options: DecisionOptions, memory: RoomMemory, line: HeardLine
+) -> bool:
+    return (
+        memory.own_line_at is not None
+        and line.at - memory.own_line_at <= options.follow_up_seconds
+    )
+
+
 def decide_on_line(
     options: DecisionOptions,
     gate: RoomGate,
@@ -94,16 +118,14 @@ def decide_on_line(
         return Decision(True, "named")
     if people_present == 1:
         return Decision(True, "alone")
-    if (
-        memory.own_line_at is not None
-        and line.at - memory.own_line_at <= options.follow_up_seconds
-        and line.speaker_id == memory.answered_speaker
-        and is_short_or_a_question(line.text, options.short_words)
-    ):
+    near = is_near_the_last_answer(options, memory, line)
+    if near and line.speaker_id == memory.answered_speaker:
         return Decision(True, "follow_up")
     crowd = memory.speakers_within(options.crowd_window_seconds, line.at)
     if len(crowd) >= options.crowd_people:
         return Decision(False, "crowded")
+    if near and is_short_or_a_question(line.text, options.short_words):
+        return Decision(True, "follow_up")
     return Decision(False, "overheard")
 
 

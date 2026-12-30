@@ -1,0 +1,1 @@
+{"does":"In a voice call, a sentence that trails off is not answered at once: the agent waits a moment for the rest, so a pause to think is not cut off.","paths":["module/channel-adapters/discord/scripts/voice/call/call_loop.py","module/channel-adapters/discord/scripts/voice/answer_decision.py"]}

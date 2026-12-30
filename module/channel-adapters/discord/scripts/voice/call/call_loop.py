@@ -3,11 +3,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from voice.answer_decision import (
+    Decision,
     DecisionOptions,
     HeardLine,
     RoomMemory,
     decide_on_line,
     decide_on_quiet,
+    trails_off,
 )
 from voice.avatar_contract import (
     BotLeft,
@@ -24,6 +26,15 @@ from channel_turn.open_session_types import OpenSessionFailure
 from voice.room_gate import RoomGate
 from voice.speech.speech_text import is_silence
 
+FILLED_REASONS = ("named", "alone")
+
+
+@dataclass
+class HeldAnswer:
+    reason: str
+    line: HeardLine
+    timer: threading.Timer | None = None
+
 
 @dataclass
 class LoopParts:
@@ -38,6 +49,8 @@ class LoopParts:
     presence_poll_seconds: float
     post_to_chat: object = None
     hear_bots: bool = False
+    unfinished_seconds: float = 1.5
+    resumed_seconds: float = 8.0
 
 
 class CallLoop:
@@ -49,6 +62,7 @@ class CallLoop:
         self.lock = threading.RLock()
         self.stopped = threading.Event()
         self.current: AnswerRun | None = None
+        self.held: HeldAnswer | None = None
         self.cut_off_note: str | None = None
         self.line_number = 0
         self.lines_heard = 0
@@ -69,6 +83,7 @@ class CallLoop:
     def handle(self, event: HeardEvent) -> None:
         if isinstance(event, SpeechStarted):
             self.cut_in()
+            self.wait_for_the_rest(event)
         elif isinstance(event, BotLeft):
             self.stopped.set()
         elif isinstance(event, CannotHear):
@@ -97,9 +112,52 @@ class CallLoop:
                 line,
                 self.count_people(),
             )
-            self.log(f"heard a line: answer={decision.answer} reason={decision.reason}")
-            if decision.answer:
-                self.begin_answer(decision.reason, line)
+            reason = self.reason_to_answer(decision, line)
+            unfinished = reason is not None and trails_off(line.text)
+            self.log(
+                f"heard a line: answer={reason is not None} "
+                f"reason={reason or decision.reason} unfinished={unfinished}"
+            )
+            if reason is None:
+                return
+            if unfinished:
+                self.hold(HeldAnswer(reason, line), self.parts.unfinished_seconds)
+            else:
+                self.begin_answer(reason, line)
+
+    def reason_to_answer(self, decision: Decision, line: HeardLine) -> str | None:
+        if decision.answer:
+            return decision.reason
+        if decision.reason == "muted" or self.held is None:
+            return None
+        if self.held.line.speaker_id != line.speaker_id:
+            return None
+        return self.held.reason
+
+    def hold(self, held: HeldAnswer, seconds: float) -> None:
+        self.let_go_of_the_held_answer()
+        held.timer = threading.Timer(seconds, self.answer_the_held_line, [held])
+        held.timer.daemon = True
+        self.held = held
+        held.timer.start()
+
+    def let_go_of_the_held_answer(self) -> None:
+        if self.held is not None:
+            self.held.timer.cancel()
+        self.held = None
+
+    def answer_the_held_line(self, held: HeldAnswer) -> None:
+        with self.lock:
+            if self.held is held and not self.stopped.is_set():
+                self.begin_answer(held.reason, held.line)
+
+    def wait_for_the_rest(self, event: SpeechStarted) -> None:
+        with self.lock:
+            held = self.held
+            if held is not None and event.user_id in (None, held.line.speaker_id):
+                self.hold(
+                    HeldAnswer(held.reason, held.line), self.parts.resumed_seconds
+                )
 
     def admit_the_deafness(self, event: CannotHear) -> None:
         with self.lock:
@@ -127,7 +185,7 @@ class CallLoop:
     def watch_the_quiet(self) -> None:
         while not self.stopped.wait(self.parts.quiet_poll_seconds):
             with self.lock:
-                if self.is_answering():
+                if self.is_answering() or self.held is not None:
                     continue
                 decision = decide_on_quiet(
                     self.parts.options,
@@ -152,10 +210,13 @@ class CallLoop:
         return self.current is not None and not self.current.finished.is_set()
 
     def begin_answer(self, reason: str, line: HeardLine | None) -> None:
+        self.let_go_of_the_held_answer()
         self.cancel_the_current_answer()
         prompt = call_prompt(reason, list(self.memory.unanswered), self.cut_off_note)
         self.cut_off_note = None
-        self.start_run(AnswerRun(self.parts.answer, prompt, may_fill=reason != "quip"))
+        self.start_run(
+            AnswerRun(self.parts.answer, prompt, may_fill=reason in FILLED_REASONS)
+        )
         speaker_id = line.speaker_id if line is not None else None
         self.memory.answered(speaker_id, self.clock())
         self.note_the_answer(reason)
@@ -196,4 +257,5 @@ class CallLoop:
     def stop(self) -> None:
         self.stopped.set()
         with self.lock:
+            self.let_go_of_the_held_answer()
             self.cancel_the_current_answer()

@@ -29,4 +29,7 @@ def test_links_markdown_and_emoji_are_never_spoken():
 def test_the_silence_marker_is_recognised():
     assert is_silence("[silencio]")
     assert is_silence("  [SILENCIO] ")
+    assert is_silence("[silêncio]")
+    assert is_silence("[ವೇ]")
     assert not is_silence("silêncio total")
+    assert not is_silence("[riso] tá bom")

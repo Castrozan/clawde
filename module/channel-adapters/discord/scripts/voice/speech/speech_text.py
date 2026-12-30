@@ -8,6 +8,7 @@ EMOJI = re.compile(
 )
 SPACES = re.compile(r"\s+")
 SILENCE_MARKER = "[silencio]"
+MARKER_ALONE = re.compile(r"\[[^\[\]]*\]")
 
 
 def speakable(text: str) -> str:
@@ -20,7 +21,7 @@ def speakable(text: str) -> str:
 
 
 def is_silence(text: str) -> bool:
-    return text.strip().casefold() == SILENCE_MARKER
+    return MARKER_ALONE.fullmatch(text.strip()) is not None
 
 
 class SentenceSplitter:

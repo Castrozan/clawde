@@ -2,7 +2,11 @@ from voice.answer_decision import HeardLine
 
 REASON_SENTENCES = {
     "named": "You were named.",
-    "follow_up": "This person is following up on your last line.",
+    "follow_up": (
+        "This came soon after your last line, without your name. If it continues "
+        "your conversation, answer it; if it is for somebody else, answer exactly "
+        "[silencio]."
+    ),
     "alone": (
         "Only this person is in the call with you, so the line is for you. "
         "If they are plainly talking to somebody else, answer exactly [silencio]."

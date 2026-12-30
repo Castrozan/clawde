@@ -6,6 +6,7 @@ from voice.answer_decision import (
     decide_on_line,
     decide_on_quiet,
     says_a_name,
+    trails_off,
 )
 from voice.room_gate import MomentsRoomGate, NoMomentsGate
 
@@ -109,24 +110,32 @@ def test_a_short_reply_from_the_person_she_answered_gets_a_follow_up():
     assert (decision.answer, decision.reason) == (True, "follow_up")
 
 
-def test_a_long_follow_up_without_a_question_is_left_alone():
+def test_any_line_from_the_person_she_answered_follows_up():
     memory = RoomMemory()
     memory.answered(FRIEND, 20)
     text = "então ontem eu fui lá no mercado e encontrei um velho amigo"
-    assert not hear_and_decide(GateStub(), memory, line(FRIEND, text, 24)).answer
+    decision = hear_and_decide(GateStub(), memory, line(FRIEND, text, 24))
+    assert (decision.answer, decision.reason) == (True, "follow_up")
 
 
-def test_a_long_follow_up_that_asks_a_question_is_answered():
-    memory = RoomMemory()
-    memory.answered(FRIEND, 20)
-    text = "então ontem eu fui lá no mercado e você acha isso certo?"
-    assert hear_and_decide(GateStub(), memory, line(FRIEND, text, 24)).answer
+def test_someone_else_joins_with_a_short_line_or_a_question():
+    long_line = "então ontem eu fui lá no mercado e encontrei um velho amigo"
+    for text, answered in (
+        ("é isso", True),
+        (f"{long_line}, acredita?", True),
+        (long_line, False),
+    ):
+        memory = RoomMemory()
+        memory.answered(FRIEND, 20)
+        decision = hear_and_decide(GateStub(), memory, line(OTHER, text, 24))
+        assert decision.answer is answered
 
 
-def test_a_follow_up_from_someone_else_is_not_answered():
-    memory = RoomMemory()
-    memory.answered(FRIEND, 20)
-    assert not hear_and_decide(GateStub(), memory, line(OTHER, "é isso", 24)).answer
+def test_a_line_that_trails_off_is_unfinished():
+    for text in ("Monster, eu acho que", "eu fui lá e...", "olha,", "É pra."):
+        assert trails_off(text)
+    for text in ("Tudo bem?", "Por que?", "Me conta uma piada", "É.", ""):
+        assert not trails_off(text)
 
 
 def test_a_follow_up_after_the_window_is_not_answered():

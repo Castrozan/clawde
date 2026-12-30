@@ -117,6 +117,29 @@ def test_new_speech_stops_the_answer_and_the_next_turn_hears_about_it():
     )
 
 
+def test_an_unfinished_sentence_waits_for_the_rest():
+    rig = CallRig()
+
+    def events():
+        yield utterance(FRIEND, "Monstro, eu acho que")
+        yield SpeechStarted(FRIEND)
+        assert rig.session.prompts == []
+        yield utterance(FRIEND, "esse jogo de ontem foi muito ruim mesmo")
+        rig.wait_for_the_answer()
+
+    rig.run(events())
+    assert len(rig.session.prompts) == 1
+    assert "Monstro, eu acho que" in rig.session.prompts[0]
+    assert "esse jogo de ontem" in rig.session.prompts[0]
+
+
+def test_an_unfinished_sentence_with_no_rest_is_answered():
+    rig = CallRig()
+    rig.loop.parts.unfinished_seconds = 0.02
+    rig.run(events_then_wait_for_the_answer(rig, utterance(FRIEND, "Monstro, e")))
+    assert len(rig.session.prompts) == 1
+
+
 def test_speech_that_starts_while_nothing_is_answering_changes_nothing():
     rig = CallRig()
     rig.run([SpeechStarted(FRIEND), Joined()])

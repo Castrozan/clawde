@@ -1,0 +1,1 @@
+{"does":"In a voice call, once the agent has spoken, the conversation goes on without anybody saying its name again.","paths":["module/channel-adapters/discord/scripts/voice/answer_decision.py"]}
