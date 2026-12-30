@@ -366,8 +366,10 @@ class AgentBridgeClient(DiscordActions, discord.Client):
     def is_woken_by(self, message: discord.Message) -> bool:
         if self.moment_engine is None or message.guild is None:
             return True
-        return self.is_direct_talk(message) or (
-            self.moment_engine.wakes_for_an_uninvited_line(message.guild.id)
+        return (
+            self.is_direct_talk(message)
+            or self.user_is_the_owner(message.author.id)
+            or self.moment_engine.wakes_for_an_uninvited_line(message.guild.id)
         )
 
     def note_answer_for_energy(

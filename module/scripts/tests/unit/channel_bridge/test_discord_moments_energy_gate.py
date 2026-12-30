@@ -13,6 +13,7 @@ from discord_moments_test_support import (
     FRIEND,
     GUILD,
     OTHER_FRIEND,
+    OWNER,
     Clock,
     options_for,
 )
@@ -34,9 +35,8 @@ def client_with_moments(tmp_path, command=ANSWER):
     options = options_for(["whim"])
     store = MomentStore(str(tmp_path / "moments"))
     energy = Energy(store, options.moments.energy, clock)
-    client.moment_engine = MomentEngine(
-        options, store, energy, Mute(store, "1", clock), clock
-    )
+    client.mute = Mute(store, OWNER, clock)
+    client.moment_engine = MomentEngine(options, store, energy, client.mute, clock)
     return client, clock
 
 
@@ -75,6 +75,17 @@ def test_an_unaddressed_line_starts_no_turn_below_the_wake_threshold(tmp_path):
     assert channel.sent == []
     assert level(client) == 1
     assert client.ledger.unfinished_messages() == []
+
+
+def test_an_unaddressed_line_of_the_owner_starts_a_turn_at_zero_energy(tmp_path):
+    client, _ = client_with_moments(tmp_path)
+    client.moment_engine.energy.spend(GUILD, 10)
+    channel = RecordingChannel()
+
+    answer(client, line_from(channel, author_identifier=int(OWNER)))
+
+    assert [content for content, _ in channel.sent] == ["said"]
+    assert level(client) == 0
 
 
 def test_a_mention_starts_a_turn_at_zero_energy_and_costs_nothing(tmp_path):

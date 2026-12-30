@@ -36,6 +36,8 @@ def message(identifier, author, content):
         author=types.SimpleNamespace(id=author, display_name=f"user {author}"),
         content=content,
         attachments=[],
+        poll=None,
+        embeds=[],
         created_at=datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC),
     )
 

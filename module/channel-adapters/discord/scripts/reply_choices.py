@@ -54,6 +54,8 @@ def message_choosing(interaction, label: str, agent_user):
         mentions=[agent_user],
         attachments=[],
         stickers=[],
+        poll=None,
+        embeds=[],
         reference=types.SimpleNamespace(message_id=interaction.message.id),
         add_reaction=interaction.message.add_reaction,
     )

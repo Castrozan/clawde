@@ -1,5 +1,6 @@
 import asyncio
 import os
+import types
 
 from discord_stub_test_support import install_discord_stub
 
@@ -38,12 +39,22 @@ class StubSticker:
 
 
 class StubMessage:
-    def __init__(self, identifier, clean_content="", attachments=(), stickers=()):
+    def __init__(
+        self,
+        identifier,
+        clean_content="",
+        attachments=(),
+        stickers=(),
+        poll=None,
+        embeds=(),
+    ):
         self.id = identifier
         self.clean_content = clean_content
         self.content = clean_content
         self.attachments = list(attachments)
         self.stickers = list(stickers)
+        self.poll = poll
+        self.embeds = list(embeds)
 
 
 def build_prompt(message, state_directory):
@@ -153,6 +164,59 @@ def test_a_sticker_only_message_names_the_sticker(tmp_path):
             inbound_media.MEDIA_BLOCK_CLOSING_TAG,
         ]
     )
+
+
+def test_a_poll_arrives_with_its_question_answers_and_votes(tmp_path):
+    poll = types.SimpleNamespace(
+        question="pizza?",
+        answers=[
+            types.SimpleNamespace(text="sim", vote_count=2),
+            types.SimpleNamespace(text="não", vote_count=0),
+        ],
+    )
+
+    prompt, _ = build_prompt(StubMessage(7, poll=poll), tmp_path)
+
+    assert 'poll "pizza?", answers and votes: "sim" (2), "não" (0)' in prompt
+
+
+def closed_poll(**fields):
+    return types.SimpleNamespace(
+        type="poll_result",
+        fields=[
+            types.SimpleNamespace(name=name, value=value)
+            for name, value in fields.items()
+        ],
+    )
+
+
+def test_a_closed_poll_names_its_winner(tmp_path):
+    embed = closed_poll(
+        poll_question_text="pizza?",
+        victor_answer_text="sim",
+        victor_answer_votes="2",
+        total_votes="3",
+    )
+
+    prompt, _ = build_prompt(StubMessage(7, embeds=[embed]), tmp_path)
+
+    assert 'poll "pizza?" closed, "sim" won with 2 of 3 votes' in prompt
+
+
+def test_a_poll_nobody_won_says_so(tmp_path):
+    embed = closed_poll(poll_question_text="pizza?", total_votes="0")
+
+    prompt, _ = build_prompt(StubMessage(7, embeds=[embed]), tmp_path)
+
+    assert 'poll "pizza?" closed without a winner, votes: 0' in prompt
+
+
+def test_a_notice_of_automatic_moderation_starts_nothing(tmp_path):
+    notice = types.SimpleNamespace(type="auto_moderation_message", fields=[])
+
+    prompt, _ = build_prompt(StubMessage(7, embeds=[notice]), tmp_path)
+
+    assert prompt == ""
 
 
 def test_a_plain_text_message_reaches_the_agent_unchanged(tmp_path):

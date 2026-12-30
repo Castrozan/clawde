@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Callable
 
 import discord
+from channel_message.polls import describe_polls
 
 EARLIER_MESSAGE_LIMIT = 15
 EARLIER_MESSAGE_CHARACTER_LIMIT = 500
@@ -20,6 +21,8 @@ def describe_earlier_message(message, own_user_id: int) -> dict:
         described["you"] = True
     if message.attachments:
         described["attachments"] = [file.filename for file in message.attachments]
+    if polls := describe_polls(message):
+        described["polls"] = polls
     return described
 
 

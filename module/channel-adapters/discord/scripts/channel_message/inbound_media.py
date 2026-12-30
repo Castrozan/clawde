@@ -3,6 +3,7 @@ import os
 
 import discord
 from channel_message.inbox_retention import prepare_inbox_for_message, safe_file_name
+from channel_message.polls import describe_polls
 
 ATTACHMENT_DOWNLOAD_SIZE_LIMIT_BYTES = 25 * 1024 * 1024
 MEDIA_BLOCK_OPENING_TAG = "<discord-media>"
@@ -118,4 +119,5 @@ async def prompt_for_message_with_media(message, state_directory, report) -> str
         message.attachments, state_directory, str(message.id), report
     )
     description_lines.extend(describe_stickers(message.stickers))
+    description_lines.extend(describe_polls(message))
     return prompt_for_message(message.content, description_lines)
