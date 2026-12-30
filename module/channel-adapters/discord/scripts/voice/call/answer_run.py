@@ -174,6 +174,11 @@ class AnswerRun:
         self.parts.session.interrupt(self.parts.thread_key)
         return spoken
 
+    def offset(self, moment: float | None) -> str:
+        if moment is None:
+            return "none"
+        return f"{moment - self.timeline.asked_at:.2f}s"
+
     def summary_line(self) -> str:
         timeline = self.timeline
         first_sound = timeline.first_sound_at()
@@ -182,6 +187,10 @@ class AnswerRun:
         )
         return (
             f"answer ended: sentences={len(timeline.said)} first_sound={waited} "
+            f"first_token={self.offset(timeline.first_text_at)} "
+            f"first_sentence={self.offset(timeline.first_sentence_at)} "
+            f"answer_audio={self.offset(timeline.answer_audio_at)} "
+            f"filler_audio={self.offset(timeline.filler_audio_at)} "
             f"filler={timeline.filler_audio_at is not None} "
             f"silent={timeline.silent} failure={timeline.failure or 'none'}"
         )
