@@ -24,7 +24,7 @@ def find_session_id(session_name: str) -> tuple[bool, str | None]:
             or not valid_identifier(session.get("session_id"), "session:")
         ):
             return False, None
-        if session["label"] == f"clawde-{session_name}":
+        if session["label"] == session_name:
             matching_session_ids.append(session["session_id"])
     if len(matching_session_ids) > 1:
         return False, None
@@ -127,7 +127,7 @@ class RexSupervisorBackend(SupervisorMultiplexerBackend):
             arguments = (
                 "session",
                 "new",
-                f"clawde-{session_name}",
+                session_name,
                 "--window",
                 agent_name,
             )

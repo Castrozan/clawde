@@ -54,11 +54,13 @@ def start_supervised_agents_session(
         if listing is None:
             print("Cannot reach the Rex server.", file=sys.stderr)
             return 1
-        label = f"clawde-{default_session_name}"
         if any(
-            session.get("label") == label for session in listing.get("sessions", [])
+            session.get("label") == default_session_name
+            for session in listing.get("sessions", [])
         ):
-            print(f"Rex session {label} already running.", file=sys.stderr)
+            print(
+                f"Rex session {default_session_name} already running.", file=sys.stderr
+            )
             return 0
     else:
         return start_tmux_session(

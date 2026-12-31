@@ -272,6 +272,6 @@ def test_rex_session_probe_works_without_a_tmux_binary(
     monkeypatch.setattr(
         rex_terminal,
         "rex_document",
-        lambda *args: {"sessions": [{"label": "clawde-clawde"}]},
+        lambda *args: {"sessions": [{"label": "clawde"}]},
     )
     assert clawde_cli.main([]) == 0

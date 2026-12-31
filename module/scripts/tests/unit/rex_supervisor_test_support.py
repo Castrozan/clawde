@@ -9,7 +9,7 @@ WRAPPER_COMMAND = "exec env CLAWDE_MULTIPLEXER=rex /wrapper"
 SESSION_ID = "session:fleet"
 SAVED_BLOCK = "block:saved"
 NEW_BLOCK = "block:created"
-SESSION_LIST = {"sessions": [{"label": "clawde-fleet", "session_id": SESSION_ID}]}
+SESSION_LIST = {"sessions": [{"label": "fleet", "session_id": SESSION_ID}]}
 SESSION_INSPECTION = {
     "windows": [
         {
@@ -23,7 +23,7 @@ ONLY_SAVED_BLOCK_INSPECTION = {
     "session_id": SESSION_ID,
     "windows": [{"layers": [{"blocks": [{"block_id": SAVED_BLOCK}]}]}],
 }
-EMPTY_SESSION_INSPECTION = {"session_id": SESSION_ID, "label": "clawde-fleet"}
+EMPTY_SESSION_INSPECTION = {"session_id": SESSION_ID, "label": "fleet"}
 WINDOW_CREATED = {"window_id": "window:created", "block_ids": [NEW_BLOCK]}
 SESSION_CREATED = {"session_id": SESSION_ID, "initial_windows": [WINDOW_CREATED]}
 WRAPPER_ARGUMENTS = ("--shell=none", "--json", "--", "/bin/sh", "-c", WRAPPER_COMMAND)

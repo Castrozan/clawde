@@ -59,12 +59,12 @@ def test_no_bootstrap_or_unmapped_dormant_agent_commands(rex_backend):
 def test_create_session_with_first_agent_only_when_exact_label_absent(rex_backend):
     backend, issued, mappings, documents, _ = rex_backend
     documents["session", "ls"] = {
-        "sessions": [{"label": "clawde-fleet-other", "session_id": "session:other"}]
+        "sessions": [{"label": "fleet-other", "session_id": "session:other"}]
     }
     assert backend.ensure_agent_window(SESSION_NAME, AGENT_NAME, WRAPPER_COMMAND)
     assert issued == [
         ("session", "ls"),
-        ("session", "new", "clawde-fleet", "--window", AGENT_NAME, *WRAPPER_ARGUMENTS),
+        ("session", "new", "fleet", "--window", AGENT_NAME, *WRAPPER_ARGUMENTS),
     ]
     assert mappings[SESSION_NAME, AGENT_NAME] == NEW_BLOCK
 
@@ -99,7 +99,7 @@ def test_relaunch_creates_nonfocused_window_before_closing_only_saved_block(
         {},
         {"sessions": None},
         {"sessions": [None]},
-        {"sessions": [{"label": "clawde-fleet"}]},
+        {"sessions": [{"label": "fleet"}]},
         {"sessions": SESSION_LIST["sessions"] * 2},
     ],
 )
