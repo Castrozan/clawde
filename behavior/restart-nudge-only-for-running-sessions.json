@@ -1,0 +1,1 @@
+{"does":"After a restart, only a session that was running gets the message that it was restarted, as a nudge to continue. An idle session comes back idle and is not sent it.","paths":["module/scripts/clawde-redeploy.py","module/scripts/heartbeat/resume_nudge.py","module/scripts/heartbeat/rex.py"]}

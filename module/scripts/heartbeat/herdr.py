@@ -92,6 +92,14 @@ class HerdrHeartbeatBackend(HeartbeatMultiplexerBackend):
             in REPORTED_AGENT_STATES_THAT_FORBID_TYPING
         )
 
+    def pane_is_mid_turn(
+        self, pane_handle: HerdrPaneHandle, harness_runtime_profile
+    ) -> bool:
+        reported_state = self.reported_agent_state(pane_handle)
+        if reported_state is None:
+            return super().pane_is_mid_turn(pane_handle, harness_runtime_profile)
+        return reported_state in REPORTED_AGENT_STATES_THAT_FORBID_TYPING
+
     def pane_is_idle(self, pane_handle: HerdrPaneHandle, harness_runtime_profile):
         if self.pane_reports_active_work(pane_handle):
             return False

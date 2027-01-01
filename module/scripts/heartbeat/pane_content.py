@@ -64,6 +64,13 @@ class HeartbeatMultiplexerBackend:
             content
         )
 
+    def pane_is_mid_turn(self, pane_handle, harness_runtime_profile) -> bool:
+        content = self.capture_recent_pane(pane_handle)
+        return (
+            content is not None
+            and not harness_runtime_profile.pane_is_at_idle_prompt(content)
+        )
+
     def dismiss_pre_prompt_modal_if_present(
         self, pane_handle, harness_runtime_profile
     ) -> None:

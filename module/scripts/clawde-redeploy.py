@@ -81,21 +81,25 @@ def select_wrappers_with_in_flight_work_before_restart(
         pane_handle = heartbeat_backend.prepare_pane_handle(
             agent_wrapper["tmux_session"], agent_wrapper["agent_name"]
         )
-        if pane_handle is None or not pane_is_idle_for_wrapper(
-            heartbeat_backend, pane_handle, agent_wrapper
-        ):
+        if pane_handle is None:
+            print(f"No pane found for {agent_wrapper['agent_name']}; not nudging it.")
+            continue
+        if pane_is_mid_turn_for_wrapper(heartbeat_backend, pane_handle, agent_wrapper):
             wrappers_with_in_flight_work.append(agent_wrapper)
     return wrappers_with_in_flight_work
 
 
-def pane_is_idle_for_wrapper(heartbeat_backend, pane_handle, agent_wrapper) -> bool:
+def pane_is_mid_turn_for_wrapper(heartbeat_backend, pane_handle, agent_wrapper) -> bool:
     try:
         harness_runtime_profile = load_harness_runtime_profile_from_launch_config(
             agent_wrapper["config_file_path"]
         )
-    except (KeyError, OSError, ValueError):
+    except (KeyError, OSError, ValueError) as error:
+        print(
+            f"No launch config for {agent_wrapper['agent_name']}: {error}; not nudging it."
+        )
         return False
-    return heartbeat_backend.pane_is_idle(pane_handle, harness_runtime_profile)
+    return heartbeat_backend.pane_is_mid_turn(pane_handle, harness_runtime_profile)
 
 
 def spawn_resume_nudges(agent_wrappers: list[dict]) -> None:
@@ -155,8 +159,10 @@ def main() -> None:
     time.sleep(GRACE_DELAY_SECONDS_BEFORE_SIGNALING)
     surviving_agent_wrappers = describe_agent_wrappers()
     heartbeat_backend = load_heartbeat_backend_or_none_when_pane_state_is_unavailable()
+    if heartbeat_backend is None:
+        print("No multiplexer to read agents from; nudging none of them.")
     wrappers_to_resume_nudge = (
-        surviving_agent_wrappers
+        []
         if heartbeat_backend is None
         else select_wrappers_with_in_flight_work_before_restart(
             surviving_agent_wrappers, heartbeat_backend

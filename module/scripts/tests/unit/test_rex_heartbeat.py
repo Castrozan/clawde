@@ -74,6 +74,25 @@ def test_idle_requires_both_rex_and_prompt_checks(
     )
 
 
+@pytest.mark.parametrize(
+    ("state", "content", "expected"),
+    [
+        ("working", "Done.\n ❯\n", True),
+        ("blocked", None, True),
+        ("idle", "Reading the file", False),
+        ("idle", None, False),
+        (None, "Done.\n ❯\n", False),
+        (None, None, False),
+        (None, "Reading the file", True),
+    ],
+)
+def test_mid_turn_needs_proof_of_work(backend, monkeypatch, state, content, expected):
+    monkeypatch.setattr(backend, "reported_agent_state", lambda pane: state)
+    monkeypatch.setattr(backend, "capture_recent_pane", lambda pane: content)
+    pane = rex.RexPaneHandle(BLOCK_ID)
+    assert backend.pane_is_mid_turn(pane, make_claude_profile()) is expected
+
+
 @pytest.mark.parametrize("send_result", [None, 1, 0])
 def test_send_prompt_enters_only_after_successful_stdin_send(
     backend, monkeypatch, send_result

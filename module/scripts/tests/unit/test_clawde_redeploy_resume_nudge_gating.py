@@ -26,11 +26,11 @@ class _FakePaneStateBackend:
         self.prepared_for.append((session_name, window_name))
         return window_name
 
-    def pane_is_idle(self, pane_handle, harness_runtime_profile):
+    def pane_is_mid_turn(self, pane_handle, harness_runtime_profile):
         self.profiles_seen = getattr(self, "profiles_seen", []) + [
             harness_runtime_profile
         ]
-        return pane_handle in self.idle_agent_names
+        return pane_handle not in self.idle_agent_names
 
 
 def _wrapper(agent_name):
@@ -65,12 +65,12 @@ def test_select_wrappers_with_in_flight_work_skips_idle_agents(monkeypatch):
     )
 
 
-def test_select_wrappers_treats_unresolved_pane_as_in_flight():
+def test_select_wrappers_does_not_nudge_an_unresolved_pane():
     class _UnresolvedPaneBackend:
         def prepare_pane_handle(self, session_name, window_name):
             return None
 
-        def pane_is_idle(self, pane_handle, harness_runtime_profile):
+        def pane_is_mid_turn(self, pane_handle, harness_runtime_profile):
             raise AssertionError("must not probe idleness when the pane is unresolved")
 
     wrappers = [{"agent_name": "ghost", "tmux_session": "clawde"}]
@@ -78,11 +78,11 @@ def test_select_wrappers_treats_unresolved_pane_as_in_flight():
         clawde_redeploy.select_wrappers_with_in_flight_work_before_restart(
             wrappers, _UnresolvedPaneBackend()
         )
-        == wrappers
+        == []
     )
 
 
-def test_a_wrapper_whose_launch_config_cannot_be_read_counts_as_in_flight(monkeypatch):
+def test_a_wrapper_whose_launch_config_cannot_be_read_is_not_nudged(monkeypatch):
     def refuse(config_file_path):
         raise OSError(f"cannot read {config_file_path}")
 
@@ -95,7 +95,7 @@ def test_a_wrapper_whose_launch_config_cannot_be_read_counts_as_in_flight(monkey
         clawde_redeploy.select_wrappers_with_in_flight_work_before_restart(
             wrappers, backend
         )
-        == wrappers
+        == []
     )
 
 
